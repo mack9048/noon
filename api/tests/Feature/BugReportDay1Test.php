@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Course;
 use App\Models\User;
 use App\Support\Passwords;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BugReportDay1Test extends TestCase
@@ -58,5 +60,25 @@ class BugReportDay1Test extends TestCase
         $this->as($super)->putJson("/api/super/users/{$guest->id}/block", ['blocked' => true])->assertOk();
         $this->as($super)->deleteJson('/api/super/users/guests', ['ids' => [$guest->id]])->assertOk();
         $this->assertSoftDeleted('users', ['id' => $guest->id]);
+    }
+
+    public function test_admin_can_remove_a_student_set_a_photo_and_manage_other_admins(): void
+    {
+        Storage::fake('public');
+        $t = $this->madrasa('NOON01');
+        $admin = $this->member($t, 'admin');
+        $student = $this->member($t, 'student');
+        $otherTenantStudent = $this->member($this->madrasa('OTHER1'), 'student');
+
+        $this->as($admin)->post("/api/admin/users/{$student->id}/photo", ['photo' => UploadedFile::fake()->image('kid.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonStructure(['photo_url']);
+        $this->as($admin)->deleteJson("/api/admin/students/{$otherTenantStudent->id}")->assertNotFound();
+        $this->as($admin)->deleteJson("/api/admin/students/{$student->id}")->assertOk();
+        $this->assertSoftDeleted('users', ['id' => $student->id]);
+
+        $new = $this->as($admin)->postJson('/api/admin/admins', ['name' => 'Second Admin', 'email' => 'second@example.com', 'password' => 'Madrasa2026x'])->assertCreated()->json('id');
+        $this->as($admin)->getJson('/api/admin/admins')->assertOk()->assertJsonCount(2);
+        $this->as($admin)->deleteJson("/api/admin/admins/{$admin->id}")->assertUnprocessable();
+        $this->as($admin)->deleteJson("/api/admin/admins/{$new}")->assertOk();
     }
 }

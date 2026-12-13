@@ -1,6 +1,6 @@
 // Institution admin: Students directory with fee totals, the student profile (tabs) and the staff profile.
 import React, { useMemo, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +15,7 @@ import { say, confirmBox } from '@/lib/dialog';
 import { EnrollmentsPanel } from './enrollments';
 import { colors, fonts } from '@/theme/tokens';
 import { showPhone as showPhoneFmt } from '@/lib/validate';
+import { appendFile, pickImage } from '@/lib/pickImage';
 
 const TEAL = '#0F766E';
 const INK = '#0F172A';
@@ -197,13 +198,14 @@ type Fee = { id: number; title: string; month: string; amount: number; due_date:
 type StudentDetail = StudentRow & { email: string | null; batches: { id: number; name: string }[]; courses: { id: number; title: string; progress: number }[]; joined: string; age: number | null; fees: Fee[]; fee_totals: Pick<StudentRow, 'fee_total' | 'fee_paid' | 'fee_due' | 'fee_overdue' | 'fee_status'> };
 type Tab = 'profile' | 'academic' | 'payments' | 'parents';
 
-function ProfileHeader({ label, name, sub, chips, actions }: { label: string; name: string; sub: string; chips: React.ReactNode; actions: React.ReactNode }) {
+function ProfileHeader({ label, name, sub, chips, actions, photo, onPhoto }: { label: string; name: string; sub: string; chips: React.ReactNode; actions: React.ReactNode; photo?: string | null; onPhoto?: () => void }) {
   return (
     <Box style={{ padding: 22, borderTopWidth: 3, borderTopColor: TEAL }}>
       <Row gap={18} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-        <View style={{ width: 92, height: 92, borderRadius: 22, backgroundColor: '#13203A', alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ color: '#FFF', fontSize: 30, fontFamily: fonts.semibold }}>{initials(name)}</T>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Change photo" disabled={!onPhoto} onPress={onPhoto} style={{ width: 92, height: 92, borderRadius: 22, backgroundColor: '#13203A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {photo ? <Image source={{ uri: photo }} style={{ width: 92, height: 92 }} resizeMode="cover" /> : <T style={{ color: '#FFF', fontSize: 30, fontFamily: fonts.semibold }}>{initials(name)}</T>}
+          {onPhoto ? <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}><T style={{ color: '#FFF', fontSize: 11 }}>{photo ? 'Change photo' : 'Add photo'}</T></View> : null}
+        </Pressable>
         <View style={{ flex: 1, minWidth: 200, gap: 4 }}>
           <T style={{ fontSize: 11, letterSpacing: 1.5, color: '#64748B', fontFamily: fonts.semibold }}>{label}</T>
           <T style={{ fontSize: 28, fontFamily: fonts.semibold, color: INK, textTransform: 'uppercase' }} numberOfLines={2}>{name}</T>
@@ -338,16 +340,30 @@ export function StudentProfileScreen() {
   const { id, tab: t0 } = useLocalSearchParams<{ id: string; tab?: Tab }>();
   const { data: s, reload } = useApi<StudentDetail>(`/admin/students/${id}`);
   const [tab, setTab] = useState<Tab>(t0 === 'payments' || t0 === 'academic' || t0 === 'parents' ? t0 : 'profile');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const changePhoto = async (uid: number) => {
+    try {
+      const f = await pickImage(3); if (!f) return;
+      const fd = new FormData(); appendFile(fd, 'photo', f);
+      const r = await api.post<{ photo_url: string | null }>(`/admin/users/${uid}/photo`, fd);
+      setPhotoUrl(r.photo_url); say('Photo saved.');
+    } catch (e) { say(e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Could not save the photo.', 'error'); }
+  };
   if (!s) return <Page><Loading /></Page>;
   const klass = s.batches.map((b) => b.name).join(', ') || (s.cls ? `${s.board ?? ''} Class ${s.cls}`.trim() : 'No class yet');
   return (
     <Page>
-      <ProfileHeader label="STUDENT PROFILE" name={s.name} sub={klass}
+      <ProfileHeader label="STUDENT PROFILE" name={s.name} sub={klass} photo={photoUrl ?? (s as any).photo_url} onPhoto={() => changePhoto(s.id)}
         chips={<><Chip text={s.admission_no ?? '—'} />{s.blocked ? <Chip text="Blocked" tone="red" /> : <Chip text="Active" tone="green" />}</>}
         actions={<>
           <ToolBtn icon="wallet-outline" label="Collect" onPress={() => setTab('payments')} />
           {s.parent_phone ? <ToolBtn icon="logo-whatsapp" label="WhatsApp" onPress={() => wa(s.parent_phone!, `Assalamu alaikum, this is the office about ${s.name}.`)} /> : null}
           <ToolBtn icon="create-outline" label="Edit Profile" primary onPress={() => router.push(`/admin/students/${s.id}/edit` as any)} />
+          <ToolBtn icon="trash-outline" label="Remove" onPress={async () => {
+            if (!(await confirmBox(`Remove ${s.name} from the institution? They can no longer sign in. Their records are kept.`, { yes: 'Remove', danger: true }))) return;
+            try { await api.del(`/admin/students/${s.id}`); say('Student removed.'); router.replace('/admin/people' as any); }
+            catch (e) { say(e instanceof ApiError ? e.message : 'Could not remove the student.', 'error'); }
+          }} />
         </>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: 'Profile', icon: 'person-outline' }, { key: 'academic', label: 'Academic', icon: 'school-outline' }, { key: 'payments', label: 'Payments', icon: 'wallet-outline' }, { key: 'parents', label: 'Parents app', icon: 'phone-portrait-outline' }]} />
       {tab === 'profile' ? (
@@ -395,6 +411,15 @@ export function StaffProfileScreen() {
   const { data: t, reload } = useApi<Staff>(`/admin/teachers/${id}`);
   const { device } = useLayout();
   const [tab, setTab] = useState<'profile' | 'classes' | 'courses'>('profile');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const changePhoto = async (uid: number) => {
+    try {
+      const f = await pickImage(3); if (!f) return;
+      const fd = new FormData(); appendFile(fd, 'photo', f);
+      const r = await api.post<{ photo_url: string | null }>(`/admin/users/${uid}/photo`, fd);
+      setPhotoUrl(r.photo_url); say('Photo saved.');
+    } catch (e) { say(e instanceof ApiError ? e.message : e instanceof Error ? e.message : 'Could not save the photo.', 'error'); }
+  };
   const toggleBlock = async () => {
     if (!t) return;
     try { await api.put(`/admin/teachers/${t.id}`, { blocked: !t.blocked }); say(t.blocked ? 'Teacher unblocked.' : 'Teacher blocked. They cannot sign in now.'); reload(); }
@@ -409,7 +434,7 @@ export function StaffProfileScreen() {
   const joined = t.joined ? new Date(t.joined).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   return (
     <Page>
-      <ProfileHeader label="STAFF PROFILE" name={t.name} sub={t.classes.map((c) => c.name).join(', ') || 'Teacher'}
+      <ProfileHeader label="STAFF PROFILE" name={t.name} sub={t.classes.map((c) => c.name).join(', ') || 'Teacher'} photo={photoUrl ?? (t as any).photo_url} onPhoto={() => changePhoto(t.id)}
         chips={<><Chip text={(t.employee_no ?? `STF-${String(t.id).padStart(3, '0')}`)} />{t.blocked ? <Chip text="Blocked" tone="red" /> : <Chip text="Active" tone="green" />}</>}
         actions={<>
           {t.phone ? <ToolBtn icon="logo-whatsapp" label="WhatsApp" onPress={() => wa(t.phone!, `Assalamu alaikum ${t.name},`)} /> : null}

@@ -195,6 +195,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/students/{id}', [StudentController::class, 'show'])->whereNumber('id');
         Route::put('/students/{id}', [StudentController::class, 'update'])->whereNumber('id');
         Route::post('/students', [StudentController::class, 'store']);
+        Route::delete('/students/{id}', [StudentController::class, 'destroy'])->whereNumber('id');
+        Route::post('/users/{id}/photo', [StudentController::class, 'photo'])->whereNumber('id');
+        Route::get('/admins', [StudentController::class, 'admins']);
+        Route::post('/admins', [StudentController::class, 'storeAdmin']);
+        Route::delete('/admins/{id}', [StudentController::class, 'destroyAdmin'])->whereNumber('id');
         Route::get('/students/{id}/enrollments', [StudentController::class, 'enrollments'])->whereNumber('id');
         Route::put('/students/{id}/madrasa', [StudentController::class, 'madrasa'])->whereNumber('id');
         Route::post('/students/{id}/courses', [StudentController::class, 'addCourse'])->whereNumber('id');

@@ -9,6 +9,8 @@ import { CURRENCY_NAMES, money } from '@/lib/money';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
+import { say, confirmBox } from '@/lib/dialog';
+import { nameProblem, passwordProblem } from '@/lib/validate';
 import { colors, fonts } from '@/theme/tokens';
 import { ImageHint } from '@/components/ImageHint';
 
@@ -165,6 +167,7 @@ export function AdminSettingsScreen() {
         <SettingRow icon="videocam-outline" tint={colors.sky} label="Live classes" onPress={go('/admin/live')} />
       </SettingsGroup>
 
+      {tab === 'system' && user?.role === 'admin' ? <AdminsCard /> : null}
       <SettingsGroup title="My account">
         <SettingRow icon="lock-closed-outline" tint={colors.butter} label="Change my password" onPress={go('/account/password')} />
       </SettingsGroup>
@@ -174,5 +177,43 @@ export function AdminSettingsScreen() {
       </Pressable>
       <T v="small" style={{ textAlign: 'center', marginTop: 10, marginBottom: 20 }}>Noon Learn for institutions</T>
     </Screen>
+  );
+}
+
+/** Other admins of the institution: anyone added here can sign in as an admin. */
+function AdminsCard() {
+  const { data, reload } = useApi<{ id: number; name: string; email: string; you: boolean }[]>('/admin/admins');
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: '', email: '', password: '' });
+  const [err, setErr] = useState<string | null>(null);
+  const add = async () => {
+    const p = nameProblem(f.name, 'name') || (!f.email.includes('@') ? 'Enter a valid email.' : null) || passwordProblem(f.password);
+    if (p) return setErr(p);
+    try { await api.post('/admin/admins', f); setF({ name: '', email: '', password: '' }); setOpen(false); setErr(null); say('Admin added. Share the email and password with them.'); reload(); }
+    catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Could not add the admin.'); }
+  };
+  return (
+    <View style={{ marginTop: 16, gap: 8 }}>
+      <T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>Admins</T>
+      <T v="small">People who can manage this institution. Add as many as you need.</T>
+      {(data ?? []).map((a) => (
+        <Row key={a.id} gap={10} style={{ alignItems: 'center', backgroundColor: '#FFF', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.line }}>
+          <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>{a.name}{a.you ? ' (you)' : ''}</T><T v="small">{a.email}</T></View>
+          {!a.you ? <Button title="Remove" kind="ghost" style={{ height: 38 }} onPress={async () => {
+            if (!(await confirmBox(`Remove ${a.name} as an admin?`, { yes: 'Remove', danger: true }))) return;
+            try { await api.del(`/admin/admins/${a.id}`); reload(); } catch (e) { say(e instanceof ApiError ? e.friendly : 'Could not remove.', 'error'); }
+          }} /> : null}
+        </Row>
+      ))}
+      {open ? (
+        <View style={{ gap: 8 }}>
+          <Input label="Name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} autoComplete="off" />
+          <Input label="Email (login)" value={f.email} onChangeText={(v) => setF({ ...f, email: v })} autoCapitalize="none" keyboardType="email-address" autoComplete="off" />
+          <Input label="Password" value={f.password} onChangeText={(v) => setF({ ...f, password: v })} autoCapitalize="none" autoComplete="new-password" placeholder="8+ characters, letters and numbers" />
+          {err ? <T style={{ color: colors.red }}>{err}</T> : null}
+          <Row gap={8}><Button title="Add admin" onPress={add} /><Button title="Cancel" kind="ghost" onPress={() => { setOpen(false); setErr(null); }} /></Row>
+        </View>
+      ) : <Button title="Add another admin" icon="person-add-outline" kind="ghost" onPress={() => setOpen(true)} />}
+    </View>
   );
 }

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -17,7 +18,7 @@ class User extends Authenticatable
     public const ROLES = ['guest', 'student', 'parent', 'teacher', 'admin', 'super'];
 
     protected $fillable = [
-        'tenant_id', 'name', 'role', 'email', 'phone', 'admission_no', 'age', 'joined_on', 'board_id', 'class_id', 'syllabus', 'password',
+        'tenant_id', 'name', 'role', 'email', 'phone', 'admission_no', 'age', 'joined_on', 'photo_path', 'board_id', 'class_id', 'syllabus', 'password',
     ];
 
     /** Mirror column defaults so a new model behaves like a loaded one. */
@@ -98,6 +99,7 @@ class User extends Authenticatable
             'board_id' => $this->board_id,
             'class_id' => $this->class_id,
             'avatar_initial' => mb_substr($this->name, 0, 1),
+            'photo_url' => $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null,
             // Profile details shown on the profile/bio pages
             'email' => $this->email,
             'phone' => $this->phone,

@@ -20,6 +20,7 @@ use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /** Institution admin: the student register and single-student admission. */
@@ -88,6 +89,7 @@ class StudentController extends Controller
             'batches' => $u->batches()->get(['batches.id', 'batches.name'])->map(fn ($b) => ['id' => $b->id, 'name' => $b->name]),
             'courses' => $u->courses()->get(['courses.id', 'courses.title'])->map(fn ($c) => ['id' => $c->id, 'title' => $c->title, 'progress' => (int) $c->pivot->progress]),
             'joined' => $u->created_at?->format('j M Y'),
+            'photo_url' => $u->photo_path ? Storage::disk('public')->url($u->photo_path) : null,
             'age' => $u->age,
             // Payments tab: every fee of this student, oldest first, and the totals.
             'fees' => Fee::with('student')->where('student_id', $u->id)->orderBy('due_date')->get()->map->toApp()->values(),
@@ -383,6 +385,61 @@ class StudentController extends Controller
     }
 
     /** PUT /admin/teachers/{id} — edit a teacher's name, contact, or block / unblock the login. */
+    /** Remove a student from the institution: they can no longer sign in; the record is kept (soft delete). */
+    public function destroy(Request $request, int $id)
+    {
+        $u = User::where('tenant_id', $request->user()->tenant_id)->where('role', 'student')->findOrFail($id);
+        $u->tokens()->delete();
+        $u->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** A student's photo (or remove it with remove=1). */
+    public function photo(Request $request, int $id)
+    {
+        $u = User::where('tenant_id', $request->user()->tenant_id)->whereIn('role', ['student', 'teacher'])->findOrFail($id);
+        $request->validate(['photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'], 'remove' => ['nullable', 'boolean']]);
+        $u->photo_path && Storage::disk('public')->delete($u->photo_path);
+        $u->update(['photo_path' => $request->hasFile('photo') ? $request->file('photo')->store("photos/{$u->tenant_id}", 'public') : null]);
+
+        return ['photo_url' => $u->photo_path ? Storage::disk('public')->url($u->photo_path) : null];
+    }
+
+    /** Other admins of this institution. */
+    public function admins(Request $request)
+    {
+        return User::where('tenant_id', $request->user()->tenant_id)->where('role', 'admin')->orderBy('id')->get(['id', 'name', 'email', 'phone', 'blocked'])
+            ->map(fn ($a) => $a->toArray() + ['you' => $a->id === $request->user()->id]);
+    }
+
+    public function storeAdmin(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:80', new PersonName],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
+            'password' => ['required', 'string', 'max:100', new StrongPassword],
+        ]);
+        $a = User::create(['name' => trim($data['name']), 'email' => $data['email'], 'phone' => $data['phone'] ?? null,
+            'password' => $data['password'], 'role' => 'admin', 'tenant_id' => $request->user()->tenant_id]);
+
+        return response()->json(['id' => $a->id, 'name' => $a->name, 'email' => $a->email], 201);
+    }
+
+    public function destroyAdmin(Request $request, int $id)
+    {
+        $me = $request->user();
+        $a = User::where('tenant_id', $me->tenant_id)->where('role', 'admin')->findOrFail($id);
+        if ($a->id === $me->id) {
+            throw ValidationException::withMessages(['admin' => 'You cannot remove yourself.']);
+        }
+        $a->tokens()->delete();
+        $a->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function updateTeacher(Request $request, int $id)
     {
         $u = User::where('tenant_id', $request->user()->tenant_id)->where('role', 'teacher')->findOrFail($id);
