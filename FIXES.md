@@ -35,3 +35,4 @@ Not yet done / unverified: see final report.
 - BUG-41 (game help modal): the help modal is not in this repo (probably inside uploaded game HTML). Close/X added to all app dialogs only.
 - BUG-39 (student Back pressed twice), BUG-33 (lesson card overflow), BUG-36 (Madrasa subjects ↔ lessons), BUG-12 "Saving…" stuck state on every form, BUG-27 student profile join date display, remaining legacy `Modal`s without X: not done / not verified in a browser.
 - Data cleanup script for the test data was NOT written or run (needs your approval first).
+- Cleanup: `php artisan noon:cleanup-test-data` (dry run by default; --apply soft-deletes junk-named users, the rejected 'Arabic for Beginners' course, switches off test tenant 8XNJQ6; --guests also removes guests).
