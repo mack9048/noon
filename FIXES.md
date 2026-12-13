@@ -48,3 +48,4 @@ Not yet done / unverified: see final report.
 - Live classes: date and time are now required (bulk "add N classes" goes weekly from the first date).
 - Course player: lesson list narrower with a "Focus" toggle so the lesson takes the screen.
 - Player: every video (incl. YouTube/Vimeo), PDF, HTML and image has a Full screen button; videos/images first fit the screen (video box follows the video's own shape, capped to the viewport height).
+- Class-based access: students only see/open courses for their own class, board and syllabus (Course::visibleTo, enforced on list, detail, enroll, files); admins/teachers/super unchanged.

@@ -124,6 +124,13 @@ class Course extends Model
         if ($user->tenant_id && ! $user->hasRole('super')) {
             $q->whereHas('tenants', fn ($t) => $t->where('tenants.id', $user->tenant_id)->where('course_tenant.enabled', true));
         }
+        // A student only sees courses made for their own class, board and syllabus (Madrasa Support is class by class).
+        // Courses that are not tied to a class / board / syllabus stay open. Admins, teachers and super admin are unaffected.
+        if ($user->role === 'student') {
+            $q->where(fn ($w) => $w->whereNull('class_id')->orWhere('class_id', $user->class_id))
+                ->where(fn ($w) => $w->whereNull('board_id')->orWhere('board_id', $user->board_id))
+                ->where(fn ($w) => $w->whereNull('syllabus')->orWhere('syllabus', $user->syllabus));
+        }
 
         return $q;
     }

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Board;
 use App\Models\Course;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Passwords;
 use Illuminate\Http\UploadedFile;
@@ -96,5 +98,28 @@ class BugReportDay1Test extends TestCase
         $path = parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
         $this->get($path)->assertOk()->assertSee('<p>wheel</p>', false)->assertHeader('Content-Security-Policy');
         $this->get(parse_url($url, PHP_URL_PATH))->assertForbidden();
+    }
+
+    public function test_students_only_see_courses_for_their_own_class(): void
+    {
+        $t = $this->madrasa('NOON01');
+        $board = Board::create(['code' => 'AP', 'name' => 'SKSVB (AP)', 'full_name' => 'Samastha', 'position' => 1]);
+        $c3 = SchoolClass::create(['board_id' => $board->id, 'syllabus' => 'general', 'label' => '3', 'position' => 3]);
+        $c2 = SchoolClass::create(['board_id' => $board->id, 'syllabus' => 'general', 'label' => '2', 'position' => 2]);
+        $mk = fn ($title, $class) => tap(Course::create(['title' => $title, 'category' => 'Madrasa Support', 'status' => 'published', 'visibility' => 'all',
+            'board_id' => $board->id, 'syllabus' => 'general', 'class_id' => $class?->id]), fn ($c) => $c->tenants()->attach($t->id, ['enabled' => true]));
+        $three = $mk('Class 3 Tajweed', $c3);
+        $two = $mk('Class 2 Tajweed', $c2);
+
+        $student = $this->member($t, 'student', ['board_id' => $board->id, 'class_id' => $c3->id, 'syllabus' => 'general']);
+        $titles = $this->as($student)->getJson('/api/courses')->assertOk()->json('*.title');
+        $this->assertContains('Class 3 Tajweed', $titles);
+        $this->assertNotContains('Class 2 Tajweed', $titles);
+        $this->as($student)->getJson("/api/courses/{$two->id}")->assertNotFound();
+        $this->as($student)->getJson("/api/courses/{$three->id}")->assertOk();
+
+        // Institution admin is unchanged: sees both.
+        $admin = $this->member($t, 'admin');
+        $this->assertCount(2, $this->as($admin)->getJson('/api/courses')->assertOk()->json());
     }
 }
