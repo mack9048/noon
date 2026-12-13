@@ -47,3 +47,4 @@ Not yet done / unverified: see final report.
 - Games: Share button (WhatsApp / system share); link noonlearn.com/g/<id> opens the game and signs people in as a guest.
 - Live classes: date and time are now required (bulk "add N classes" goes weekly from the first date).
 - Course player: lesson list narrower with a "Focus" toggle so the lesson takes the screen.
+- Player: every video (incl. YouTube/Vimeo), PDF, HTML and image has a Full screen button; videos/images first fit the screen (video box follows the video's own shape, capped to the viewport height).

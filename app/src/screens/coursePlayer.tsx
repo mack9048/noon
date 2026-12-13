@@ -351,9 +351,10 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
   }, [item.id, item.kind]);
   const box = useRef<any>(null);
   const goFull = () => { const n = box.current; const f = n?.requestFullscreen ?? n?.webkitRequestFullscreen; if (f) f.call(n); };
-  const video = { position: 'relative' as const, width: '100%' as const, aspectRatio: 16 / 9, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#000' };
+  const [vr, setVr] = useState(16 / 9); // the video's own shape, so tall videos fit the screen instead of being cut
+  const video = { position: 'relative' as const, width: '100%' as const, aspectRatio: Math.min(2, Math.max(0.5, vr)), maxHeight: 'calc(100dvh - 150px)' as any, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#000' };
   // Pages, games, PDFs and pictures fit the screen: the whole page shows without scrolling inside it.
-  const fit = { position: 'relative' as const, width: '100%' as const, height: 'calc(100vh - 150px)' as any, minHeight: 360, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#FFF' };
+  const fit = { position: 'relative' as const, width: '100%' as const, height: 'calc(100dvh - 150px)' as any, minHeight: 360, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#FFF' };
   const frame = video;
   const fullBtn = (
     <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={goFull}
@@ -378,9 +379,9 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
     const yt = youTubeId(url); const vm = vimeoId(url);
     return (
       <View ref={box} style={frame}>
-        {!(yt || vm) && url ? fullBtn : null}
+        {url ? fullBtn : null}
         {yt || vm ? el('iframe', { src: yt ? `https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1` : `https://player.vimeo.com/video/${vm}`, title: item.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullScreen: true, style: fill })
-          : url ? el('video', { src: url, controls: true, playsInline: true, controlsList: 'nodownload', disablePictureInPicture: true, onContextMenu: noMenu, onEnded, style: { ...fill, objectFit: 'contain' } })
+          : url ? el('video', { src: url, controls: true, playsInline: true, controlsList: 'nodownload', disablePictureInPicture: true, onContextMenu: noMenu, onEnded, onLoadedMetadata: (e: any) => { const v = e.target; if (v?.videoWidth && v?.videoHeight) setVr(v.videoWidth / v.videoHeight); }, style: { ...fill, objectFit: 'contain' } })
           : <T style={{ color: '#FFF', margin: 20 }}>This video has no file yet.</T>}
         <Watermark text={watermark} />
       </View>
