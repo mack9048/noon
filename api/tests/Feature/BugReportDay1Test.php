@@ -122,4 +122,15 @@ class BugReportDay1Test extends TestCase
         $admin = $this->member($t, 'admin');
         $this->assertCount(2, $this->as($admin)->getJson('/api/courses')->assertOk()->json());
     }
+
+    public function test_a_person_can_delete_their_own_account(): void
+    {
+        $t = $this->madrasa('NOON01');
+        $only = $this->member($t, 'admin');
+        $student = $this->member($t, 'student');
+        $this->as($student)->postJson('/api/me/delete', ['password' => 'wrong-one'])->assertUnprocessable();
+        $this->as($only)->postJson('/api/me/delete', ['password' => 'password'])->assertUnprocessable(); // only admin
+        $this->as($student)->postJson('/api/me/delete', ['password' => 'password'])->assertOk();
+        $this->assertSoftDeleted('users', ['id' => $student->id]);
+    }
 }

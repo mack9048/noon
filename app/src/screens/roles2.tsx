@@ -80,6 +80,7 @@ export function RoleSettingsScreen({ roleLine, profileHref, groups, footer }: { 
       ))}
       <SettingsGroup title="Security">
         <SettingRow icon="key-outline" tint={colors.butter} label="Change password" onPress={() => router.push('/account/password' as any)} />
+        <SettingRow icon="trash-outline" tint={colors.pink} label="Delete my account" onPress={() => router.push('/account/delete' as any)} />
       </SettingsGroup>
       <Pressable accessibilityRole="button" onPress={() => logout().then(() => router.replace('/login' as any))}
         style={{ marginTop: 18, height: 54, borderRadius: 27, backgroundColor: '#FBD9DC', alignItems: 'center', justifyContent: 'center' }}>

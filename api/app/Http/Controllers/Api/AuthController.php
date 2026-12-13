@@ -182,6 +182,27 @@ class AuthController extends Controller
         return ['message' => 'Password changed.'];
     }
 
+    /** The signed-in person deletes their own account (App Store / Play rule). Soft delete: signed out everywhere, records kept. */
+    public function deleteAccount(Request $request)
+    {
+        $data = $request->validate(['password' => ['nullable', 'string']]);
+        $user = $request->user();
+        if ($user->hasRole('super')) {
+            throw ValidationException::withMessages(['account' => ['The super admin account cannot be deleted here.']]);
+        }
+        // Guests have no password; everyone else confirms with it.
+        if ($user->role !== 'guest' && ! Hash::check($data['password'] ?? '', $user->password)) {
+            throw ValidationException::withMessages(['password' => ['Your password is not correct.']]);
+        }
+        if ($user->role === 'admin' && ! User::where('tenant_id', $user->tenant_id)->where('role', 'admin')->whereKeyNot($user->id)->exists()) {
+            throw ValidationException::withMessages(['account' => ['You are the only admin of this institution. Add another admin first, or ask Noon Learn to close the institution.']]);
+        }
+        $user->tokens()->delete();
+        $user->delete();
+
+        return ['message' => 'Your account has been deleted.'];
+    }
+
     /** Short key for email codes (the codes table keeps 20 characters). */
     private function mailKey(string $email): string
     {

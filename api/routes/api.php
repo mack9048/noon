@@ -91,6 +91,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::put('/me/password', [AuthController::class, 'changePassword']);
+    Route::post('/me/delete', [AuthController::class, 'deleteAccount']);
     Route::post('/auth/join-tenant', [AuthController::class, 'joinTenant'])->middleware('throttle:join');
     Route::put('/me/learning', [AuthController::class, 'updateLearning']);
 

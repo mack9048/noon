@@ -302,6 +302,9 @@ export function UnlockScreen() {
       <Pressable accessibilityRole="button" onPress={() => logout().then(() => router.replace('/login' as any))} style={{ alignSelf: 'center', marginTop: 16, padding: 10 }}>
         <T style={{ color: colors.red, fontFamily: fonts.medium }}>Log out of guest account</T>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/account/delete' as any)} style={{ alignSelf: 'center', padding: 10 }}>
+        <T v="small" style={{ color: colors.muted }}>Delete my account</T>
+      </Pressable>
     </Screen>
   );
 }

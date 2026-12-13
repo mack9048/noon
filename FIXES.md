@@ -50,3 +50,4 @@ Not yet done / unverified: see final report.
 - Player: every video (incl. YouTube/Vimeo), PDF, HTML and image has a Full screen button; videos/images first fit the screen (video box follows the video's own shape, capped to the viewport height).
 - Class-based access: students only see/open courses for their own class, board and syllabus (Course::visibleTo, enforced on list, detail, enroll, files); admins/teachers/super unchanged.
 - Courses: students can filter by category (chips).
+- Delete my account: POST /me/delete (password confirm; not super / last admin), screen /account/delete, linked from every role's settings (App Store rule 5.1.1(v)).

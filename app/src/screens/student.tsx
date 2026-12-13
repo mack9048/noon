@@ -278,6 +278,7 @@ export function SettingsScreen() {
         {row('swap-horizontal', colors.mint, 'Switch student', chev, () => demoNote('Demo: parents with more than one child switch here.'))}
         {row('ribbon-outline', colors.lav, 'My certificates', chev, () => router.push('/student/certificates' as any))}
         {row('key-outline', colors.butter, 'Change password', chev, () => router.push('/account/password' as any))}
+        {row('trash-outline', colors.pink, 'Delete my account', chev, () => router.push('/account/delete' as any))}
       </Card>
       <Section title="More" />
       <Card style={{ paddingVertical: 4 }}>

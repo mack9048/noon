@@ -170,6 +170,7 @@ export function AdminSettingsScreen() {
       {tab === 'system' && user?.role === 'admin' ? <AdminsCard /> : null}
       <SettingsGroup title="My account">
         <SettingRow icon="lock-closed-outline" tint={colors.butter} label="Change my password" onPress={go('/account/password')} />
+        {user?.role === 'admin' ? <SettingRow icon="trash-outline" tint={colors.pink} label="Delete my account" onPress={go('/account/delete')} /> : null}
       </SettingsGroup>
       <Pressable accessibilityRole="button" onPress={() => logout().then(() => router.replace('/login' as any))}
         style={{ marginTop: 18, height: 54, borderRadius: 27, backgroundColor: '#FBD9DC', alignItems: 'center', justifyContent: 'center' }}>

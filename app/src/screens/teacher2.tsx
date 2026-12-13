@@ -491,7 +491,8 @@ export function TeacherSettingsScreen() {
         { icon: 'storefront-outline', tint: T_.butter, label: 'Shop', sub: 'Books, charts and cards · my orders', href: '/teacher/shop' },
         { icon: 'globe-outline', tint: T_.butter, label: 'Language', value: 'English' },
         { icon: 'contrast-outline', tint: T_.lav, label: 'Dark mode', toggle: false },
-        { icon: 'key-outline', tint: T_.pink, label: 'Change password' },
+        { icon: 'key-outline', tint: T_.pink, label: 'Change password', href: '/account/password' },
+        { icon: 'trash-outline', tint: T_.pink, label: 'Delete my account', href: '/account/delete' },
         { icon: 'shield-checkmark-outline', tint: T_.mint, label: 'Privacy policy' },
       ] },
     ]} />
