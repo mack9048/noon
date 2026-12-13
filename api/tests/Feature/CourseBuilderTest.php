@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,7 +79,7 @@ class CourseBuilderTest extends TestCase
         $boss = $this->boss();
         $t = Tenant::create(['name' => 'Institution A', 'code' => 'AAA111']);
         $s = User::create(['name' => 'S', 'email' => 's@x.test', 'password' => 'secret123', 'role' => 'student', 'tenant_id' => $t->id]);
-        $c = $this->as($boss)->postJson('/api/super/courses', ['title' => 'Arabic', 'category' => 'Arabic', 'status' => 'published', 'audience' => 'all'])->json();
+        $c = $this->as($boss)->postJson('/api/super/courses', ['title' => 'Arabic', 'category' => 'Arabic', 'status' => 'published', 'audience' => 'all', 'trial_lessons' => 1])->json();
         $free = $this->as($boss)->postJson("/api/super/courses/{$c['id']}/lessons", ['title' => 'Free one', 'free_preview' => true])->json();
         $paid = $this->as($boss)->postJson("/api/super/courses/{$c['id']}/lessons", ['title' => 'Paid one'])->json();
         $hf = $this->as($boss)->postJson("/api/super/course-lessons/{$free['id']}/items", ['kind' => 'html', 'title' => 'G1', 'body' => '<p>1</p>'])->json();
@@ -88,6 +89,9 @@ class CourseBuilderTest extends TestCase
         $this->as($s)->getJson("/api/course-items/{$hf['id']}/open")->assertOk();
         $this->as($s)->getJson("/api/course-items/{$hp['id']}/open")->assertForbidden();
         $this->as($s)->postJson("/api/courses/{$c['id']}/enroll")->assertOk();
+        // Still outside the one free trial lesson, so it stays shut until the trial is widened.
+        $this->as($s)->getJson("/api/course-items/{$hp['id']}/open")->assertForbidden();
+        Course::whereKey($c['id'])->update(['trial_lessons' => 2]);
         $url = $this->as($s)->getJson("/api/course-items/{$hp['id']}/open")->assertOk()->json('url');
 
         // The file is served only with the signature, inside a sandbox.
@@ -97,6 +101,23 @@ class CourseBuilderTest extends TestCase
 
         // Only super admin builds courses.
         $this->as($s)->postJson("/api/super/courses/{$c['id']}/lessons", ['title' => 'Hack'])->assertForbidden();
+    }
+
+    public function test_course_level_free_trial_opens_first_lessons_without_free_preview(): void
+    {
+        Storage::fake('local');
+        $boss = $this->boss();
+        $t = Tenant::create(['name' => 'Institution A', 'code' => 'AAA111']);
+        $s = User::create(['name' => 'S', 'email' => 's@x.test', 'password' => 'secret123', 'role' => 'student', 'tenant_id' => $t->id]);
+        $c = $this->as($boss)->postJson('/api/super/courses', ['title' => 'Arabic', 'category' => 'Arabic', 'status' => 'published', 'audience' => 'all', 'trial_lessons' => 2])->json();
+        $ids = [];
+        foreach (['One', 'Two', 'Three'] as $n) {
+            $l = $this->as($boss)->postJson("/api/super/courses/{$c['id']}/lessons", ['title' => $n])->json();
+            $ids[] = $this->as($boss)->postJson("/api/super/course-lessons/{$l['id']}/items", ['kind' => 'html', 'title' => $n, 'body' => '<p>x</p>'])->json('id');
+        }
+        $this->as($s)->getJson("/api/course-items/{$ids[0]}/open")->assertOk();
+        $this->as($s)->getJson("/api/course-items/{$ids[1]}/open")->assertOk();
+        $this->as($s)->getJson("/api/course-items/{$ids[2]}/open")->assertForbidden();
     }
 
     public function test_categories_can_be_added_renamed_and_removed(): void

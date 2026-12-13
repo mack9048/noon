@@ -11,6 +11,7 @@ import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
 import { useBase } from '@/lib/useBase';
 import { useLayout } from '@/lib/useLayout';
+import { PdfViewer } from '@/components/PdfViewer';
 import type { CourseDetail, CourseItem, CourseLessonRow } from '@/lib/types';
 import { colors, fonts } from '@/theme/tokens';
 import { ContentViewerHost, openContent } from './courseBuilder';
@@ -61,7 +62,7 @@ export function CoursePlayerScreen() {
   const ordered = useMemo(() => modules.flatMap((m) => m.lessons), [modules]);
   const isDone = (it: CourseItem) => !!it.done || doneNow.has(it.id);
   // Joined: every lesson in the free trial (or all, once paid). Not joined: free previews only.
-  const allowed = (l: CourseLessonRow) => (c?.enrolled ? !l.locked : l.free_preview);
+  const allowed = (l: CourseLessonRow) => !l.locked; // the server marks the free trial lessons (course setting) and free previews as open
   // A lesson opens only after every test in the lessons before it is done.
   const testBefore = (l: CourseLessonRow) => {
     for (const x of ordered) {
@@ -174,7 +175,7 @@ export function CoursePlayerScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <T style={{ fontFamily: current ? fonts.semibold : fonts.medium, fontSize: 14, color: current ? colors.violet : colors.ink }} numberOfLines={2}>{l.title}</T>
-                    <T v="small" style={{ color: current ? colors.violet : colors.muted }}>{l.duration ? `${l.duration} · ` : ''}{plural(l.items.length, 'item')}{!c.enrolled && l.free_preview ? ' · Free preview' : ''}</T>
+                    <T v="small" style={{ color: current ? colors.violet : colors.muted }}>{l.duration ? `${l.duration} · ` : ''}{plural(l.items.length, 'item')}{!c.enrolled && !l.locked ? ' · Free preview' : ''}</T>
                   </View>
                 </Pressable>
               );
@@ -387,7 +388,8 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
     );
   }
   if (item.kind === 'pdf') {
-    return <View ref={box} style={fit}>{url ? fullBtn : null}{url ? el('iframe', { src: url, title: cleanTitle(item.title), style: { ...fill, background: '#FFF' } }) : null}</View>;
+    // PDF.js draws the pages (an iframe shows a black screen in some browsers).
+    return <View style={fit}>{url ? <PdfViewer itemId={item.id} url={url} title={cleanTitle(item.title)} /> : <T style={{ margin: 20 }}>This PDF has no file yet.</T>}</View>;
   }
   if (item.kind === 'html') {
     return (

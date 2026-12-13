@@ -664,10 +664,12 @@ class CourseBuilderController extends Controller
         if (! $staff) {
             abort_unless(Course::visibleTo($user)->whereKey($course->id)->exists(), 404);
             $enrolled = $user->courses()->whereKey($course->id)->exists();
-            abort_unless($enrolled || $item->lesson?->free_preview, 403, 'Join the course to open this lesson.');
             $access = $course->access($user);
-            abort_if($enrolled && ! $item->lesson?->free_preview && $access['unlocked'] !== null && ! in_array($item->course_lesson_id, $access['unlocked'], true),
-                403, 'This lesson opens after the free trial. Please ask your institution or Noon Learn to continue.');
+            $lessonId = $item->course_lesson_id;
+            // Open when it is a hand-picked free preview, or one of the course's free trial lessons (set once on the course).
+            $inTrial = $item->lesson?->free_preview || ($access['unlocked'] !== null && in_array($lessonId, $access['unlocked'], true));
+            abort_unless($enrolled || $inTrial, 403, 'Join the course to open this lesson.');
+            abort_unless($inTrial || ! $lessonId || $access['unlocked'] === null, 403, 'This lesson opens after the free trial. Please ask your institution or Noon Learn to continue.');
         }
     }
 

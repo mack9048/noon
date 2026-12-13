@@ -36,3 +36,4 @@ Not yet done / unverified: see final report.
 - BUG-39 (student Back pressed twice), BUG-33 (lesson card overflow), BUG-36 (Madrasa subjects ↔ lessons), BUG-12 "Saving…" stuck state on every form, BUG-27 student profile join date display, remaining legacy `Modal`s without X: not done / not verified in a browser.
 - Data cleanup script for the test data was NOT written or run (needs your approval first).
 - Cleanup: `php artisan noon:cleanup-test-data` (dry run by default; --apply soft-deletes junk-named users, the rejected 'Arabic for Beginners' course, switches off test tenant 8XNJQ6; --guests also removes guests).
+- PDF viewer: PDF.js inline viewer (zoom, page navigation, full screen, download) replaces the blank iframe; course-level free trial lessons now open without per-lesson Free Preview (player + file endpoint).
