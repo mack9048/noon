@@ -17,8 +17,8 @@ type Tab = 'courses' | 'games' | 'resources';
 type SuperCourse = Omit<Course, 'status'> & { status: string; institution?: string | null; deleted_at?: string | null };
 type Bin = { deleted_at?: string | null };
 const GLYPH: Record<string, string> = { Arabic: 'ع', Quran: 'ق', Fiqh: 'ف', Seerah: 'س', Hifz: 'ح', Thajweed: 'ت', 'Duas & Adkar': 'د' };
-const TOOL_ICON: Record<ToolType, keyof typeof Ionicons.glyphMap> = { audio: 'headset', chart: 'bar-chart', adkar: 'moon', slide: 'albums', form: 'document-text' };
-const TOOL_TINT: Record<ToolType, readonly [string, string]> = { audio: colors.lav, chart: colors.butter, adkar: colors.mint, slide: colors.sky, form: colors.pink };
+const TOOL_ICON: Record<ToolType, keyof typeof Ionicons.glyphMap> = { audio: 'headset', chart: 'bar-chart', adkar: 'moon', slide: 'albums', form: 'document-text', activity: 'game-controller' };
+const TOOL_TINT: Record<ToolType, readonly [string, string]> = { audio: colors.lav, chart: colors.butter, adkar: colors.mint, slide: colors.sky, form: colors.pink, activity: colors.lav };
 const err = (e: unknown) => demoNote(e instanceof ApiError ? e.message : 'Could not do that. Please try again.');
 const ago = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '');
 

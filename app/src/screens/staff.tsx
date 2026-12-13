@@ -186,7 +186,7 @@ export function SuperCoursesScreen() {
 
 /* ================= Super admin: study tools CRUD ================= */
 
-export const toolLabels: Record<ToolType, string> = { audio: 'Audio books', chart: 'Charts', adkar: 'Adkar', slide: 'Slides', form: 'Forms' };
+export const toolLabels: Record<ToolType, string> = { audio: 'Audio books', chart: 'Charts', adkar: 'Adkar', slide: 'Slides', form: 'Forms', activity: 'Activities' };
 
 export function SuperToolsScreen() {
   const list = useApi<StudyTool[]>('/super/study-tools');
@@ -236,12 +236,13 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
   const [author, setAuthor] = useState(tool?.author ?? '');
   const [err, setErr] = useState('');
   const audio = type === 'audio';
+  const activity = type === 'activity';
   const [isNew, setIsNew] = useState(tool?.is_new ?? true);
   const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [busy, setBusy] = useState(false);
 
   const pick = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: audio ? ['audio/*'] : ['application/pdf', 'image/*'], copyToCacheDirectory: true });
+    const res = await DocumentPicker.getDocumentAsync({ type: audio ? ['audio/*'] : activity ? ['text/html'] : ['application/pdf', 'image/*'], copyToCacheDirectory: true });
     if (!res.canceled) setFile(res.assets[0]);
   };
   const save = async (status: 'draft' | 'live') => {
@@ -252,7 +253,7 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
         const fd = new FormData();
         Object.entries(body).forEach(([k, v]) => fd.append(k, String(v === true ? 1 : v === false ? 0 : v)));
         if (Platform.OS === 'web' && (file as any).file) fd.append('file', (file as any).file);
-        else fd.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'application/pdf' } as any);
+        else fd.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? (activity ? 'text/html' : 'application/pdf') } as any);
         if (tool) fd.append('_method', 'PUT');
         body = fd;
         await api.post(tool ? `/super/study-tools/${tool.id}` : '/super/study-tools', body);
@@ -272,7 +273,7 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
         {audio ? <Field label="Narrator / author (optional)" value={author} onChangeText={setAuthor} placeholder="eg. Usthad Ahmed" /> : null}
         <Card onPress={pick} tint={colors.surfaceSoft} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9BB6BE' }}>
           <Ionicons name="cloud-upload-outline" size={24} color="#F2B518" />
-          <View style={{ flex: 1 }}><T v="h3">{file ? file.name : tool ? 'Replace file' : 'Upload file'}</T><T v="small">{audio ? 'MP3, M4A, AAC, OGG or WAV · up to 100 MB' : 'PDF, JPG or PNG · up to 20 MB'}</T></View>
+          <View style={{ flex: 1 }}><T v="h3">{file ? file.name : tool ? 'Replace file' : 'Upload file'}</T><T v="small">{audio ? 'MP3, M4A, AAC, OGG or WAV · up to 100 MB' : activity ? 'One HTML file (e.g. Writing Board, Scoreboard, Pick Wheel) · up to 5 MB' : 'PDF, JPG or PNG · up to 20 MB'}</T></View>
         </Card>
         <Row><T style={{ flex: 1 }}>Show “New” tag to students</T><Switch value={isNew} onValueChange={setIsNew} trackColor={{ true: colors.green, false: '#C3D3D8' }} thumbColor="#FFF" /></Row>
         {err ? <T style={{ color: colors.red }}>{err}</T> : null}

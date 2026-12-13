@@ -398,6 +398,9 @@ class CourseBuilderController extends Controller
             'body' => ['nullable', 'string', 'max:200000'],
             'file' => ['nullable', 'file', ...$this->fileRules((string) $kind)],
         ];
+        if ($kind === 'live') {
+            $rules['starts_at'] = [$item && ! $request->has('starts_at') ? 'sometimes' : 'required', 'date']; // a live class always has a date and time
+        }
         if (! $item) {
             $rules['kind'] = ['required', Rule::in(CourseItem::KINDS)];
         }

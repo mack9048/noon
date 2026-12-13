@@ -85,7 +85,7 @@ export interface CourseDetail extends Course {
   access?: { paid: boolean; trial_over: boolean; trial_lessons?: number; trial_days?: number; trial_ends_at?: string | null };
 }
 
-export type ToolType = 'audio' | 'chart' | 'adkar' | 'slide' | 'form';
+export type ToolType = 'audio' | 'chart' | 'adkar' | 'slide' | 'form' | 'activity';
 export interface StudyTool {
   id: number; type: ToolType; title: string; author?: string | null; file_url?: string | null;
   is_new: boolean; status: 'draft' | 'live'; views?: number;

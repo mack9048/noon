@@ -81,4 +81,20 @@ class BugReportDay1Test extends TestCase
         $this->as($admin)->deleteJson("/api/admin/admins/{$admin->id}")->assertUnprocessable();
         $this->as($admin)->deleteJson("/api/admin/admins/{$new}")->assertOk();
     }
+
+    public function test_activity_html_is_stored_privately_and_served_in_a_sandbox(): void
+    {
+        Storage::fake('local');
+        $super = User::factory()->create(['role' => 'super']);
+        $guest = User::factory()->create(['role' => 'guest']);
+        $file = UploadedFile::fake()->createWithContent('wheel.html', '<p>wheel</p>');
+
+        $id = $this->as($super)->post('/api/super/study-tools', ['type' => 'activity', 'title' => 'Pick Wheel', 'status' => 'live', 'file' => $file], ['Accept' => 'application/json'])
+            ->assertSuccessful()->json('id');
+        $this->as($guest)->getJson('/api/study-tools?type=activity')->assertOk()->assertJsonCount(1);
+        $url = $this->as($guest)->postJson("/api/study-tools/{$id}/open")->assertOk()->assertJsonPath('html', true)->json('file_url');
+        $path = parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
+        $this->get($path)->assertOk()->assertSee('<p>wheel</p>', false)->assertHeader('Content-Security-Policy');
+        $this->get(parse_url($url, PHP_URL_PATH))->assertForbidden();
+    }
 }

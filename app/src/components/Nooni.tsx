@@ -2,7 +2,7 @@
 // talks (or types) in Malayalam, English or Arabic; Nooni answers out loud and can open screens.
 // Voice uses the browser's speech recognition and speech synthesis; typing works everywhere.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Modal, PanResponder, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
@@ -11,6 +11,7 @@ import { Row, T } from './ui';
 import { useAuth } from '@/lib/auth';
 import { useLayout } from '@/lib/useLayout';
 import { ApiError } from '@/lib/api';
+import { storage } from '@/lib/storage';
 import { askNooni, NooniLang, NooniMsg, SPEECH_LANG } from '@/lib/nooni';
 import { colors, fonts, shadow } from '@/theme/tokens';
 
@@ -146,16 +147,39 @@ export function NooniButton() {
   const { device } = useLayout();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  // The button can be dragged out of the way; where it was left is remembered on this device.
+  const win = useWindowDimensions();
+  const [off, setOff] = useState({ x: 0, y: 0 });
+  const offRef = useRef(off); offRef.current = off;
+  const start = useRef({ x: 0, y: 0 });
+  const moved = useRef(false);
+  const dims = useRef(win); dims.current = win;
+  useEffect(() => { storage.get('noon.nooni.pos').then((v) => { try { if (v) setOff(JSON.parse(v)); } catch { /* ignore */ } }).catch(() => {}); }, []);
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6,
+    onPanResponderGrant: () => { start.current = offRef.current; moved.current = false; },
+    onPanResponderMove: (_, g) => {
+      if (Math.abs(g.dx) + Math.abs(g.dy) > 6) moved.current = true;
+      // Stay on screen: the button sits bottom-right, so offsets are negative (left/up).
+      const w = dims.current.width, h = dims.current.height;
+      setOff({ x: Math.min(0, Math.max(-(w - 80), start.current.x + g.dx)), y: Math.min(0, Math.max(-(h - 160), start.current.y + g.dy)) });
+    },
+    onPanResponderRelease: () => {
+      if (moved.current) storage.set('noon.nooni.pos', JSON.stringify(offRef.current)).catch(() => {});
+      else setOpen(true);
+    },
+  })).current;
   // Hidden where it would cover the work: the AI page itself, game and course players, create/edit forms.
   if (/\/ai$/.test(path) || /\/play(\/|$)/.test(path) || /\/games\/play\//.test(path) || /\/(new|edit)$/.test(path) || /\/(courses|games)\/[^/]+$/.test(path) && /^\/super|^\/admin/.test(path)) return null;
   const bottom = device === 'phone' ? Math.max(insets.bottom, 12) + 96 : 24;
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Ask Nooni" onPress={() => setOpen(true)}
-        style={({ pressed }) => ({ position: 'absolute', right: 16, bottom, flexDirection: 'row', alignItems: 'center', gap: 8, height: 56, paddingLeft: 6, paddingRight: device === 'phone' ? 6 : 18, borderRadius: 28, backgroundColor: NOONI.teal, opacity: pressed ? 0.9 : 1, ...shadow.lifted })}>
+      <View accessibilityRole="button" accessibilityLabel="Ask Nooni (drag to move)" {...pan.panHandlers} {...({ tabIndex: 0, onKeyDown: (e: any) => { if (e.key === 'Enter' || e.key === ' ') setOpen(true); } } as any)}
+        style={{ position: 'absolute', right: 16 - off.x, bottom: bottom - off.y, cursor: 'grab', touchAction: 'none', flexDirection: 'row', alignItems: 'center', gap: 8, height: 56, paddingLeft: 6, paddingRight: device === 'phone' ? 6 : 18, borderRadius: 28, backgroundColor: NOONI.teal, ...shadow.lifted } as any}>
         <NooniBadge size={46} />
         {device !== 'phone' ? <T style={{ color: '#FFF', fontFamily: fonts.semibold }}>Ask Nooni</T> : null}
-      </Pressable>
+      </View>
       {open ? (
         <Modal transparent animationType="slide" onRequestClose={() => setOpen(false)}>
           <Pressable accessibilityLabel="Close Nooni" onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(16,48,58,0.35)' }} />

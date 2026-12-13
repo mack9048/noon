@@ -32,6 +32,7 @@ export const gradients = {
   adkar: ['#3DD9A8', '#0E7A50'] as const,
   slides: ['#FF7EC4', '#C2307E'] as const,
   forms: ['#7D9BFF', '#4255E0'] as const,
+  activity: ['#C77DFF', '#7B2CBF'] as const,
 };
 
 // Content-type colours (live, video, audio, pdf, test, html, note, image, link)

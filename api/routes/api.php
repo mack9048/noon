@@ -76,6 +76,7 @@ Route::get('/site/content', [SiteController::class, 'content']);
 Route::get('/games/{id}/file', [GameController::class, 'file'])->whereNumber('id')->name('games.file')->middleware('signed:relative');
 // HTML lesson content; only through the short-lived signed link from /course-items/{item}/open.
 Route::get('/course-items/{id}/html', [CourseBuilderController::class, 'html'])->whereNumber('id')->name('course-items.html')->middleware('signed:relative');
+Route::get('/study-tools/{id}/html', [StudyToolController::class, 'html'])->whereNumber('id')->name('study-tools.html')->middleware('signed:relative');
 Route::get('/course-work/{id}/file', [CourseWorkController::class, 'file'])->whereNumber('id')->name('course-work.file')->middleware('signed:relative');
 // Public admission form (from the link the institution shares)
 Route::post('/apply/{code}', [AdmissionController::class, 'apply'])->middleware('throttle:join');

@@ -19,6 +19,11 @@ import { colors, ContentKind, fonts, gradients, scriptFont } from '@/theme/token
 
 const pastels = [colors.lav, colors.sky, colors.mint, colors.pink, colors.butter];
 const open = (url?: string | null) => { if (url && url !== '#') Linking.openURL(url); };
+/** Opens a study tool; HTML activities get a short-lived signed link from the server. */
+const openTool = async (t: { id: number; type: string; file_url?: string | null }) => {
+  if (t.type !== 'activity') return open(t.file_url);
+  try { const r = await api.post<{ file_url: string }>(`/study-tools/${t.id}/open`); open(r.file_url); } catch { demoNote('Could not open this activity.'); }
+};
 /** A real meeting link set by a teacher (old built-in test rooms are ignored → Live classes). */
 const meetLink = (url?: string | null) => (url && /^https:\/\//.test(url) && !/jit\.si/i.test(url) ? url : null);
 
@@ -699,7 +704,7 @@ export function SubjectScreen() {
 
 const toolMeta: Record<Exclude<ToolType, 'audio'>, { title: string; g: readonly string[] }> = {
   chart: { title: 'Charts', g: gradients.chart }, adkar: { title: 'Adkar', g: gradients.adkar },
-  slide: { title: 'Slides', g: gradients.slides }, form: { title: 'Forms', g: gradients.forms },
+  slide: { title: 'Slides', g: gradients.slides }, form: { title: 'Forms', g: gradients.forms }, activity: { title: 'Activities', g: gradients.activity },
 };
 
 export function StudyToolsScreen() {
@@ -719,7 +724,7 @@ export function StudyToolsScreen() {
       {list.loading ? <Loading /> : (
         <Grid cols={{ phone: 1, tablet: 2, desktop: 3 }}>
           {(list.data ?? []).map((it) => (
-            <Card key={it.id} onPress={() => open(it.file_url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 }}>
+            <Card key={it.id} onPress={() => openTool(it)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 }}>
               <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: '#F1F4F5', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-text" size={24} color={colors.ink} /></View>
               <T style={{ flex: 1, fontFamily: scriptFont(it.title), fontSize: /[؀-ۿ]/.test(it.title) ? 20 : 15, color: colors.ink }}>{it.title}</T>
               {it.is_new ? <Pill text="NEW" /> : null}
