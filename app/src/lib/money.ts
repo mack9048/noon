@@ -29,3 +29,6 @@ export const COUNTRIES = [
   { code: 'GB', name: 'United Kingdom', currency: 'GBP', dial_code: '+44', timezone: 'Europe/London' },
   { code: 'US', name: 'United States', currency: 'USD', dial_code: '+1', timezone: 'America/New_York' },
 ];
+
+/** Names for the currency picker, so "INR · Rs.1,500" does not look like a fee amount. */
+export const CURRENCY_NAMES: Record<string, string> = { INR: 'Indian Rupee', AED: 'UAE Dirham', SAR: 'Saudi Riyal', QAR: 'Qatari Riyal', KWD: 'Kuwaiti Dinar', BHD: 'Bahraini Dinar', OMR: 'Omani Rial', USD: 'US Dollar', GBP: 'British Pound', EUR: 'Euro', MYR: 'Malaysian Ringgit', SGD: 'Singapore Dollar' };

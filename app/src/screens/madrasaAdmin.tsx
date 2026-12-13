@@ -24,7 +24,7 @@ function Thumb({ url, letter, size = 56, onPress, busy }: { url: string | null; 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Change picture" onPress={onPress} disabled={busy}
       style={{ width: size, height: size, borderRadius: size / 4, overflow: 'hidden', backgroundColor: url ? '#FFF' : colors.mint[0], alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, opacity: busy ? 0.5 : 1 }}>
-      {url ? <Image source={{ uri: url }} style={{ width: size, height: size }} resizeMode="cover" /> : <T style={{ fontFamily: fonts.semibold, fontSize: size / 2.6, color: colors.mint[1] }}>{letter.slice(0, 2).toUpperCase()}</T>}
+      {url ? <Image source={{ uri: url }} style={{ width: size, height: size }} resizeMode="cover" /> : <T style={{ fontFamily: fonts.semibold, fontSize: size / 2.6, color: colors.mint[1] }}>{abbr(letter)}</T>}
       <View style={{ position: 'absolute', right: 2, bottom: 2, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name="camera" size={11} color="#FFF" />
       </View>
@@ -92,7 +92,6 @@ function SubjectTile({ s, onChanged }: { s: SubjectRow; onChanged: () => void })
       <Thumb url={s.thumbnail_url} letter={s.name} size={72} onPress={thumb} busy={busy} />
       <T style={{ fontFamily: fonts.medium, textAlign: 'center' }} numberOfLines={2}>{s.name}</T>
       <T v="small">{s.lessons_count} lessons</T>
-      <ImageHint kind="square" style={{ fontSize: 10, textAlign: 'center' }} />
       {s.thumbnail_url ? <Pressable onPress={async () => { const fd = new FormData(); fd.append('remove_thumbnail', '1'); await api.post(`/super/madrasa/subjects/${s.id}`, fd).catch((e) => err(e, 'Could not save.')); onChanged(); }}><T v="small" style={{ color: colors.muted, textDecorationLine: 'underline' }}>Remove picture</T></Pressable> : null}
       {s.lessons_count === 0 ? <Pressable accessibilityLabel={`Delete ${s.name}`} onPress={remove}><T v="small" style={{ color: colors.red }}>Delete</T></Pressable> : null}
     </View>
@@ -114,7 +113,7 @@ function ClassBlock({ c, onChanged }: { c: ClassRow; onChanged: () => void }) {
   return (
     <Card style={{ gap: 10 }}>
       <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-        <T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>Class {c.label}</T>
+        <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>Class {c.label}</T><ImageHint kind="square" style={{ fontSize: 11 }} /></View>
         <Row gap={8} style={{ alignItems: 'center' }}>
           <T v="small">{c.subjects.length} subjects</T>
           {c.subjects.every((s) => s.lessons_count === 0) ? <SmallButton title="Delete class" tint={colors.red} onPress={removeClass} /> : null}
@@ -130,6 +129,8 @@ function ClassBlock({ c, onChanged }: { c: ClassRow; onChanged: () => void }) {
     </Card>
   );
 }
+
+const abbr = (n: string) => { const w = n.trim().split(/\s+/).filter(Boolean); return (w.length > 1 ? w.slice(0, 3).map((x) => x[0]).join('') : n.trim().slice(0, 3)).toUpperCase(); };
 
 export function MadrasaSupportAdminScreen() {
   const { data: boards, reload } = useApi<BoardRow[]>('/super/madrasa/boards');

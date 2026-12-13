@@ -421,21 +421,22 @@ function LessonList({ c, locked }: { c: CourseDetail; locked?: boolean; onDone?:
         <View key={gi} style={{ gap: 8 }}>
           {g.title ? <Row gap={8} style={{ alignItems: 'center' }}>{g.thumb ? <Image source={{ uri: g.thumb }} style={{ width: 40, height: 40, borderRadius: 12 }} accessibilityLabel={g.title} /> : <Ionicons name="folder-open" size={18} color={colors.violet} />}<T v="h3">{g.title}</T></Row> : null}
           {g.list.map((l) => {
-            n += 1;
+            const empty = l.items.length === 0;
+            if (!empty) n += 1; // empty lessons are not numbered (BUG-34)
             // Before joining: free-trial lessons are open to preview. After joining: past the free trial is locked.
             const shut = locked ? (l.locked ?? !l.free_preview) : !!l.locked;
             const preview = locked && !shut;
             const done = l.items.length > 0 && l.items.every((i) => i.done);
             const started = l.items.some((i) => i.done);
             return (
-              <Card key={l.id} onPress={() => (shut ? demoNote(locked ? 'Join the course to open this lesson.' : LOCKED_MSG) : router.push(`${base}/courses/${c.id}/play?lesson=${l.id}` as any))}
+              <Card key={l.id} onPress={() => (empty ? demoNote('This lesson is coming soon.') : shut ? demoNote(locked ? 'Join the course to open this lesson.' : LOCKED_MSG) : router.push(`${base}/courses/${c.id}/play?lesson=${l.id}` as any))}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
                 <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: done ? colors.mint[0] : shut ? '#EEF3F5' : colors.lav[0], alignItems: 'center', justifyContent: 'center' }}>
                   {done ? <Ionicons name="checkmark" size={18} color={colors.mint[1]} /> : <T style={{ fontFamily: fonts.semibold, color: shut ? colors.muted : colors.lav[1] }}>{n}</T>}
                 </View>
                 <View style={{ flex: 1 }}>
                   <T style={{ fontFamily: fonts.semibold }} numberOfLines={2}>{l.title}</T>
-                  <T v="small">{l.items.length} items{l.duration ? ` · ${l.duration}` : ''}{!locked && started && !done ? ` · ${l.items.filter((i) => i.done).length}/${l.items.length} done` : ''}</T>
+                  <T v="small">{empty ? 'Coming soon' : `${l.items.length} items`}{l.duration ? ` · ${l.duration}` : ''}{!locked && started && !done ? ` · ${l.items.filter((i) => i.done).length}/${l.items.length} done` : ''}</T>
                 </View>
                 {preview ? <View style={{ backgroundColor: colors.pink[0], borderRadius: 12, paddingHorizontal: 10, height: 26, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="play" size={11} color={colors.pink[1]} /><T style={{ color: colors.pink[1], fontSize: 12, fontFamily: fonts.semibold }}>Free</T></View>
                   : shut ? <Ionicons name="lock-closed-outline" size={16} color={colors.muted} /> : <Ionicons name="play-circle" size={26} color={colors.violet} />}

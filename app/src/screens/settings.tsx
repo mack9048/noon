@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { Input, Select, SettingRow, SettingsGroup } from '@/components/kit2';
-import { money } from '@/lib/money';
+import { CURRENCY_NAMES, money } from '@/lib/money';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
@@ -134,7 +134,7 @@ export function AdminSettingsScreen() {
             <T v="small">Choosing the country sets the fees currency, phone country code and time zone. You can change each one too.</T>
             <Select label="Country" value={f.country} options={inst.countries.map((c) => ({ key: c.code, label: c.name }))} onChange={pickCountry} />
             <Row gap={10} style={{ flexWrap: 'wrap' }}>
-              <View style={{ flex: 1, minWidth: 160 }}><Select label="Fees currency" value={f.currency} options={CURRENCIES.map((c) => ({ key: c, label: `${c} · ${money(1500, c)}` }))} onChange={set('currency')} /></View>
+              <View style={{ flex: 1, minWidth: 160 }}><Select label="Fees currency" value={f.currency} options={CURRENCIES.map((c) => ({ key: c, label: CURRENCY_NAMES[c] ? `${c} · ${CURRENCY_NAMES[c]}` : c }))} onChange={set('currency')} /></View>
               <View style={{ flex: 1, minWidth: 160 }}><Select label="Phone country code" value={f.dial_code} options={Array.from(new Set([f.dial_code, ...inst.countries.map((c) => c.dial_code)])).map((d) => ({ key: d, label: d }))} onChange={set('dial_code')} /></View>
               <View style={{ flex: 1, minWidth: 180 }}><Select label="Time zone" value={f.timezone} options={Array.from(new Set([f.timezone, ...zones])).map((z) => ({ key: z, label: z.replace('_', ' ') }))} onChange={set('timezone')} /></View>
             </Row>

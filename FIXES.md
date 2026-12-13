@@ -26,3 +26,12 @@ Not yet done / unverified: see final report.
 - BUG-40: Course detail no longer shows hardcoded rating / hours / certificate / learning points; shows real description and item count.
 - BUG-26: Guest rows show phone, age and join date; bulk removal available.
 - Tests: tests/Feature/BugReportDay1Test.php.
+- BUG-06: Currency picker shows names ("INR · Indian Rupee"), not a fee amount.
+- BUG-34: Empty lessons show "Coming soon", are not numbered and cannot be opened.
+- BUG-37: Image size hint shown once per class; abbreviations use 3 letters / initials (no duplicate "TH"); Delete already confirms.
+
+## Not fixed / not verified
+- BUG-38 (website Special Programmes cards): no such section exists in this repo's `website/` source; probably served from other content. Not touched.
+- BUG-41 (game help modal): the help modal is not in this repo (probably inside uploaded game HTML). Close/X added to all app dialogs only.
+- BUG-39 (student Back pressed twice), BUG-33 (lesson card overflow), BUG-36 (Madrasa subjects ↔ lessons), BUG-12 "Saving…" stuck state on every form, BUG-27 student profile join date display, remaining legacy `Modal`s without X: not done / not verified in a browser.
+- Data cleanup script for the test data was NOT written or run (needs your approval first).
