@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\CourseItem;
 use App\Models\CourseLesson;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CourseManagementTest extends TestCase
@@ -118,15 +121,15 @@ class CourseManagementTest extends TestCase
 
     public function test_content_item_thumbnail_admin_only(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        Storage::fake('public');
         $t = Tenant::create(['name' => 'Inst', 'code' => 'THM111']);
         $admin = User::create(['name' => 'Adm', 'email' => 'ath@x.test', 'password' => 'secret123', 'role' => 'admin', 'tenant_id' => $t->id]);
         $teacher = User::create(['name' => 'Tea', 'email' => 'tth@x.test', 'password' => 'secret123', 'role' => 'teacher', 'tenant_id' => $t->id]);
         $course = Course::create(['title' => 'Little Muslim', 'category' => 'General', 'status' => 'published', 'tenant_id' => $t->id, 'visibility' => 'madrasa', 'is_free' => true, 'teacher_id' => $teacher->id]);
         $t->courses()->attach($course->id, ['enabled' => true]);
-        $lesson = \App\Models\CourseLesson::create(['course_id' => $course->id, 'title' => 'Flower', 'position' => 1]);
-        $item = \App\Models\CourseItem::create(['course_id' => $course->id, 'course_lesson_id' => $lesson->id, 'kind' => 'video', 'title' => 'Flower song', 'position' => 1]);
-        $pic = \Illuminate\Http\UploadedFile::fake()->image('cover.png', 640, 360);
+        $lesson = CourseLesson::create(['course_id' => $course->id, 'title' => 'Flower', 'position' => 1]);
+        $item = CourseItem::create(['course_id' => $course->id, 'course_lesson_id' => $lesson->id, 'kind' => 'video', 'title' => 'Flower song', 'position' => 1]);
+        $pic = UploadedFile::fake()->image('cover.png', 640, 360);
 
         $this->actingAs($teacher)->post("/api/manage/course-items/{$item->id}/thumbnail", ['thumbnail' => $pic], ['Accept' => 'application/json'])->assertForbidden();
         $this->actingAs($admin)->post("/api/manage/course-items/{$item->id}/thumbnail", ['thumbnail' => $pic], ['Accept' => 'application/json'])->assertOk();

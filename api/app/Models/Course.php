@@ -133,6 +133,7 @@ class Course extends Model
         $pivot = $user ? $this->students->firstWhere('id', $user->id)?->pivot : null;
         $nextLive = $this->items->where('kind', 'live')->filter(fn ($i) => $i->starts_at && $i->starts_at->isFuture())->sortBy('starts_at')->first();
         $live = $this->isLive() ? (LiveSchedule::upcoming($this, 1)[0] ?? null) : null;
+        $lessonsN = $this->relationLoaded('lessons') ? $this->lessons->count() : $this->lessons()->count();
 
         return [
             'id' => $this->id,
@@ -156,8 +157,10 @@ class Course extends Model
             'free_for_subscribers' => (bool) ($this->free_for_subscribers ?? true),
             'teacher_name' => $this->teacher?->name,
             // Built with lessons: count lessons. Older courses: each item was a lesson.
-            'lessons_count' => $this->relationLoaded('lessons') && $this->lessons->count() ? $this->lessons->count() : $this->items->count(),
+            // One rule everywhere: lessons are counted from the lessons table (older courses without lessons: each item was a lesson).
+            'lessons_count' => $lessonsN ?: $this->items->count(),
             'items_count' => $this->items->count(),
+            'empty_lessons_count' => $this->relationLoaded('lessons') && $this->lessons->first()?->relationLoaded('items') ? $this->lessons->filter(fn ($l) => $l->items->isEmpty())->count() : null,
             'enrolled' => (bool) $pivot,
             'progress' => $pivot?->progress,
             'next_live_at' => $this->isLive()

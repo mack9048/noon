@@ -9,6 +9,7 @@ import { Amiri_700Bold } from '@expo-google-fonts/amiri';
 import { NotoSansMalayalam_400Regular } from '@expo-google-fonts/noto-sans-malayalam';
 import { AuthProvider } from '@/lib/auth';
 import { colors } from '@/theme/tokens';
+import { DialogHost } from '@/components/DialogHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -26,6 +27,7 @@ export default function RootLayout() {
       <AuthProvider>
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        <DialogHost />
       </AuthProvider>
     </SafeAreaProvider>
   );

@@ -28,7 +28,7 @@ class TenantCrudTest extends TestCase
         $this->deleteJson("/api/super/tenants/{$id}")->assertNoContent();
         $this->assertFalse(Tenant::find($id)->active);
 
-        $this->deleteJson("/api/super/tenants/{$id}?permanent=1")->assertNoContent();
+        $this->deleteJson("/api/super/tenants/{$id}?permanent=1&confirm=".Tenant::find($id)->code)->assertNoContent();
         $this->assertNull(Tenant::find($id));
         $this->assertNull(User::where('email', 'office@alnoor.test')->first());
     }

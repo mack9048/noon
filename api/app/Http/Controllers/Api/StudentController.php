@@ -11,11 +11,15 @@ use App\Models\Fee;
 use App\Models\LiveSession;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Rules\PersonName;
+use App\Rules\PhoneNumber;
+use App\Rules\StrongPassword;
 use App\Services\Enrolment;
+use App\Support\Passwords;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /** Institution admin: the student register and single-student admission. */
@@ -102,6 +106,7 @@ class StudentController extends Controller
         return [
             'id' => $u->id, 'name' => $u->name, 'phone' => $u->phone, 'email' => $u->email, 'blocked' => (bool) $u->blocked,
             'joined' => $u->created_at?->toIso8601String(),
+            'employee_no' => 'STF-'.str_pad((string) (User::where('tenant_id', $tid)->where('role', 'teacher')->where('id', '<=', $u->id)->withTrashed()->count()), 3, '0', STR_PAD_LEFT),
             'classes' => $batches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'students' => (int) $b->students_count, 'class_teacher' => $b->class_teacher_id === $u->id,
                 'subjects' => collect($b->subject_teachers ?? [])->filter(fn ($t) => (int) $t === $u->id)->keys()->values()])->values(),
             'students' => (int) $batches->sum('students_count'),
@@ -151,7 +156,7 @@ class StudentController extends Controller
     public function store(Request $request, Enrolment $enrolment)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:80'],
+            'name' => ['required', 'string', 'min:2', 'max:80', new PersonName],
             // Only for students joining Madrasa Support.
             'board' => ['nullable', 'string', 'max:10'],
             'syllabus' => ['nullable', 'in:general,english'],
@@ -161,11 +166,12 @@ class StudentController extends Controller
             'course_ids.*' => ['integer'],
             'admission_no' => ['nullable', 'string', 'max:40'],
             'dob' => ['nullable', 'date', 'before:today'],
+            'joined_on' => ['nullable', 'date', 'before_or_equal:today'],
             'email' => ['nullable', 'email', 'max:255'],
-            'parent_name' => ['nullable', 'string', 'max:80'],
-            'parent_phone' => ['nullable', 'string', 'max:30'],
+            'parent_name' => ['nullable', 'string', 'max:80', new PersonName],
+            'parent_phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
             'parent_email' => ['nullable', 'email', 'max:255'],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'password' => ['nullable', 'string', 'max:255', new StrongPassword],
             'batch_id' => ['nullable', 'integer'],
         ]);
         $r = $enrolment->admit($request->user()->tenant, $data);
@@ -247,7 +253,7 @@ class StudentController extends Controller
                 if ($parent) {
                     $parent->forceFill(['name' => $name] + (array_key_exists('parent_phone', $data) ? ['phone' => $phone] : []))->save();
                 } elseif ($phone || ! empty($data['parent_name'])) {
-                    $parent = User::create(['tenant_id' => $tenantId, 'name' => $name, 'role' => 'parent', 'phone' => $phone, 'password' => 'Noon-'.Str::password(12, symbols: false)]);
+                    $parent = User::create(['tenant_id' => $tenantId, 'name' => $name, 'role' => 'parent', 'phone' => $phone, 'password' => Passwords::generate(12)]);
                 }
                 if ($parent) {
                     $u->forceFill(['parent_id' => $parent->id])->save();
@@ -355,10 +361,10 @@ class StudentController extends Controller
     public function storeTeacher(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:80'],
+            'name' => ['required', 'string', 'min:2', 'max:80', new PersonName],
             'email' => ['nullable', 'email', 'max:255', 'required_without:phone', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30', 'required_without:email'],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30', 'required_without:email', new PhoneNumber],
+            'password' => ['nullable', 'string', 'max:255', new StrongPassword],
         ]);
         $phone = ! empty($data['phone']) ? Phone::normalize($data['phone']) : null;
         if (! empty($data['phone']) && ! $phone) {
@@ -367,13 +373,73 @@ class StudentController extends Controller
         if ($phone && User::where('phone', $phone)->exists()) {
             throw ValidationException::withMessages(['phone' => ['This phone number already has an account.']]);
         }
-        $password = $data['password'] ?? 'Noon-'.Str::password(8, symbols: false);
+        $password = ($data['password'] ?? null) ?: Passwords::generate();
         $u = User::create([
             'tenant_id' => $request->user()->tenant_id, 'name' => trim($data['name']), 'role' => 'teacher',
             'email' => isset($data['email']) ? strtolower($data['email']) : null, 'phone' => $phone, 'password' => $password,
         ]);
 
         return response()->json(['teacher' => ['id' => $u->id, 'name' => $u->name], 'credentials' => [['who' => 'teacher', 'name' => $u->name, 'login' => $u->email ?? $u->phone, 'password' => $password]]], 201);
+    }
+
+    /** PUT /admin/teachers/{id} — edit a teacher's name, contact, or block / unblock the login. */
+    public function updateTeacher(Request $request, int $id)
+    {
+        $u = User::where('tenant_id', $request->user()->tenant_id)->where('role', 'teacher')->findOrFail($id);
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'min:2', 'max:80', new PersonName],
+            'email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', new PhoneNumber],
+            'blocked' => ['sometimes', 'boolean'],
+        ]);
+        $fill = [];
+        if (isset($data['name'])) {
+            $fill['name'] = trim($data['name']);
+        }
+        if (array_key_exists('email', $data)) {
+            $email = $data['email'] ? strtolower($data['email']) : null;
+            if ($email && User::where('email', $email)->whereKeyNot($u->id)->exists()) {
+                throw ValidationException::withMessages(['email' => ['This email already has an account.']]);
+            }
+            $fill['email'] = $email;
+        }
+        if (array_key_exists('phone', $data)) {
+            $phone = $data['phone'] ? Phone::normalize($data['phone']) : null;
+            if ($phone && User::where('phone', $phone)->whereKeyNot($u->id)->exists()) {
+                throw ValidationException::withMessages(['phone' => ['This phone number already has an account.']]);
+            }
+            $fill['phone'] = $phone;
+        }
+        if (! ($fill['email'] ?? $u->email) && ! ($fill['phone'] ?? $u->phone)) {
+            throw ValidationException::withMessages(['email' => ['A teacher needs an email or a phone number to log in.']]);
+        }
+        if (array_key_exists('blocked', $data)) {
+            $fill['blocked'] = (bool) $data['blocked'];
+        }
+        $u->forceFill($fill)->save();
+        if (! empty($data['blocked'])) {
+            $u->tokens()->delete();
+        }
+        Log::info('Teacher edited', ['by' => $request->user()->id, 'teacher' => $u->id, 'fields' => array_keys($fill)]);
+
+        return $this->showTeacher($request, $u->id);
+    }
+
+    /** DELETE /admin/teachers/{id} — remove a teacher who has no classes. The account is kept in the trash (soft delete). */
+    public function destroyTeacher(Request $request, int $id)
+    {
+        $tid = $request->user()->tenant_id;
+        $u = User::where('tenant_id', $tid)->where('role', 'teacher')->findOrFail($id);
+        $hasBatches = Batch::where('tenant_id', $tid)->get()
+            ->contains(fn ($b) => $b->class_teacher_id === $u->id || in_array($u->id, array_map('intval', array_values($b->subject_teachers ?? [])), true));
+        if ($hasBatches) {
+            throw ValidationException::withMessages(['teacher' => ['This teacher still has classes. Move them to another teacher in Batches first, or block the login instead.']]);
+        }
+        $u->tokens()->delete();
+        $u->delete();
+        Log::warning('Teacher removed', ['by' => $request->user()->id, 'teacher' => $u->id]);
+
+        return response()->noContent();
     }
 
     private function row(User $u): array

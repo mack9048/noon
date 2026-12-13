@@ -77,7 +77,7 @@ class Round2Test extends TestCase
         $student = $this->member($t, 'student');
         $guest = User::factory()->create(['role' => 'guest']);
 
-        $id = $this->as($admin)->postJson('/api/admin/courses', ['title' => 'Malayalam Duas', 'category' => 'Duas', 'visibility' => 'madrasa', 'lessons' => ['One', 'Two']])
+        $id = $this->as($admin)->postJson('/api/admin/courses', ['title' => 'Malayalam Duas', 'description' => 'Short duas for children', 'category' => 'Duas', 'visibility' => 'madrasa', 'is_free' => true, 'lessons' => ['One', 'Two']])
             ->assertCreated()->assertJsonPath('status', 'waiting')->json('id');
         $this->as($student)->getJson('/api/courses')->assertOk()->assertJsonCount(0);
 

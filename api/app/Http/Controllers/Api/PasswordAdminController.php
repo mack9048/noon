@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\StrongPassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -60,7 +61,7 @@ class PasswordAdminController extends Controller
 
     private function set(Request $request, User $user)
     {
-        $data = $request->validate(['password' => ['required', 'string', 'min:8', 'max:255']]);
+        $data = $request->validate(['password' => ['required', 'string', 'max:255', new StrongPassword]]);
         $user->forceFill(['password' => $data['password']])->save();
         $user->tokens()->delete();
         Log::warning('Password set by staff', ['by' => $request->user()->id, 'by_role' => $request->user()->role, 'user_id' => $user->id, 'ip' => $request->ip()]);

@@ -2,7 +2,7 @@
 // each filtered by status. Deleted items wait in a bin where they can be restored or deleted for good.
 import React, { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Empty, Grid, Loading, Row, Screen, T } from '@/components/ui';
 import { Chips, demoNote, Tabs } from '@/components/kit';
@@ -23,7 +23,10 @@ const err = (e: unknown) => demoNote(e instanceof ApiError ? e.message : 'Could 
 const ago = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '');
 
 export function SuperContentScreen() {
-  const [tab, setTab] = useState<Tab>('courses');
+  // The tab and filter live in the address, so Back from an edit page returns to the same list.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab: Tab = params.tab === 'games' || params.tab === 'resources' ? params.tab : 'courses';
+  const setTab = (t: Tab) => router.setParams({ tab: t, status: undefined } as any);
   const [toolNew, setToolNew] = useState<ToolType | null>(null);
   const upload = () => (tab === 'courses' ? router.push('/super/courses/new' as any) : tab === 'games' ? router.push('/super/games/new' as any) : setToolNew('audio'));
   return (
@@ -90,16 +93,19 @@ function ContentCard({ tint, glyph, image, icon, title, meta, status, onPress, b
 const GRID = { phone: 2, tablet: 3, desktop: 4 } as const;
 
 /* ---------- Courses ---------- */
-type CourseFilter = 'published' | 'pending' | 'draft' | 'deleted';
+type CourseFilter = 'published' | 'pending' | 'draft' | 'rejected' | 'deleted';
 function CoursesGrid() {
   const live = useApi<SuperCourse[]>('/super/courses');
   const bin = useApi<SuperCourse[]>('/super/courses?deleted=1');
-  const [f, setF] = useState<CourseFilter>('published');
+  const sp = useLocalSearchParams<{ status?: string }>();
+  const f: CourseFilter = (['published', 'pending', 'draft', 'rejected', 'deleted'] as const).find((x) => x === sp.status) ?? 'published';
+  const setF = (x: CourseFilter) => router.setParams({ status: x } as any);
   const all = live.data ?? [];
   const groups: Record<CourseFilter, SuperCourse[]> = {
     published: all.filter((c) => c.status === 'published'),
     pending: all.filter((c) => c.status === 'pending' || c.status === 'changes'),
-    draft: all.filter((c) => c.status === 'draft' || c.status === 'rejected'),
+    draft: all.filter((c) => c.status === 'draft'),
+    rejected: all.filter((c) => c.status === 'rejected'),
     deleted: bin.data ?? [],
   };
   const rows = groups[f];
@@ -110,14 +116,14 @@ function CoursesGrid() {
     <>
       <Chips value={f} onChange={setF} options={[
         { key: 'published', label: `Published · ${groups.published.length}` }, { key: 'pending', label: `Pending approval · ${groups.pending.length}` },
-        { key: 'draft', label: `Drafts · ${groups.draft.length}` }, { key: 'deleted', label: `Deleted · ${groups.deleted.length}` },
+        { key: 'draft', label: `Drafts · ${groups.draft.length}` }, { key: 'rejected', label: `Rejected · ${groups.rejected.length}` }, { key: 'deleted', label: `Deleted · ${groups.deleted.length}` },
       ]} />
       {f === 'pending' && rows.length ? <Button title="Open approvals" icon="checkmark-done" kind="ghost" style={{ alignSelf: 'flex-start', height: 40, marginBottom: 8 }} onPress={() => router.push('/super/approvals' as any)} /> : null}
       {(live.loading && !live.data) || (f === 'deleted' && bin.loading && !bin.data) ? <Loading /> : !rows.length ? <Empty text={f === 'deleted' ? 'The bin is empty.' : 'No courses here.'} /> : (
         <Grid cols={GRID} gap={10}>
           {rows.map((c) => (
-            <ContentCard key={c.id} tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={c.logo_url} title={c.title}
-              meta={[`${c.lessons_count} lesson${c.lessons_count === 1 ? '' : 's'}`, c.category, c.institution ? `by ${c.institution}` : null, f === 'deleted' && c.deleted_at ? `deleted ${ago(c.deleted_at)}` : null].filter(Boolean).join(' · ')}
+            <ContentCard key={c.id} tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={(c as any).thumbnail_url ?? c.logo_url} title={c.title}
+              meta={[`${c.lessons_count} lesson${c.lessons_count === 1 ? '' : 's'}${(c as any).items_count != null && (c as any).items_count !== c.lessons_count ? ` · ${(c as any).items_count} item${(c as any).items_count === 1 ? '' : 's'}` : ''}`, (c as any).empty_lessons_count ? `${(c as any).empty_lessons_count} empty` : null, c.category, c.institution ? `by ${c.institution}` : null, f === 'deleted' && c.deleted_at ? `deleted ${ago(c.deleted_at)}` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : pill(c)}
               onPress={f === 'deleted' ? undefined : () => router.push((f === 'pending' ? '/super/approvals' : `/super/courses/${c.id}`) as any)}
               bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/courses/${c.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/courses/${c.id}/forever`); reload(); }} /> : undefined} />
@@ -133,7 +139,9 @@ type GameFilter = 'live' | 'draft' | 'deleted';
 function GamesGrid() {
   const live = useApi<(HtmlGame & Bin)[]>('/super/games');
   const bin = useApi<(HtmlGame & Bin)[]>('/super/games?deleted=1');
-  const [f, setF] = useState<GameFilter>('live');
+  const sp = useLocalSearchParams<{ status?: string }>();
+  const f: GameFilter = (['live', 'draft', 'deleted'] as const).find((x) => x === sp.status) ?? 'live';
+  const setF = (x: GameFilter) => router.setParams({ status: x } as any);
   const all = live.data ?? [];
   const groups: Record<GameFilter, (HtmlGame & Bin)[]> = { live: all.filter((g) => g.status === 'live'), draft: all.filter((g) => g.status !== 'live'), deleted: bin.data ?? [] };
   const rows = groups[f];

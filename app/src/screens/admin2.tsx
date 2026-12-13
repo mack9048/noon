@@ -408,9 +408,9 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
   const editing = mode === 'super' && !!id && /^\d+$/.test(id);
   const existing = useApi<BCourse>(editing ? `/super/courses/${id}` : null);
   const [course, setCourse] = useState<BCourse | null>(null);
-  const [title, setTitle] = useState(editing ? '' : 'Arabic for Beginners');
-  const [desc, setDesc] = useState(editing ? '' : 'Read and write the Arabic letters with harakath.');
-  const [cat, setCat] = useState(editing ? '' : 'Arabic');
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [cat, setCat] = useState('');
   const [visible, setVisible] = useState(mode === 'admin' ? 'My institution only' : 'All institutions');
   const [level, setLevel] = useState('Beginner');
   // Super admin: which institutions (tenants) get the course.
@@ -452,12 +452,12 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
   const [meetUrl, setMeetUrl] = useState('');
   const [liveProvider, setLiveProvider] = useState<'livekit' | 'meet'>('livekit');
   const [pricing, setPricing] = useState<'free' | 'once' | 'monthly'>('once');
-  const [price, setPrice] = useState('1499');
-  const [offer, setOffer] = useState('999');
+  const [price, setPrice] = useState('');
+  const [offer, setOffer] = useState('');
   const [trial, setTrial] = useState('7 days');
   const [freeForSubs, setFreeForSubs] = useState(true);
   // Institution admins list lesson titles; they become the course's lessons once approved.
-  const [lessons, setLessons] = useState<string[]>(['Welcome & the alphabet', 'Letters ا to ح', 'Harakath: fatha, kasra, damma']);
+  const [lessons, setLessons] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= lessons.length) return; const l = [...lessons]; [l[i], l[j]] = [l[j], l[i]]; setLessons(l); };
 
@@ -491,7 +491,14 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
   };
   const check = () => {
     if (!title.trim()) return 'Give the course a name.';
+    if (!desc.trim()) return 'Add a short description.';
     if (!cat) return 'Choose a category.';
+    if (mode === 'admin' && !lessons.some((l) => l.trim())) return 'Add at least one lesson.';
+    if (pricing !== 'free') {
+      const p = Number(price);
+      if (!price.trim() || !(p > 0)) return 'Enter the course price.';
+      if (offer.trim() && !(Number(offer) > 0 && Number(offer) < p)) return 'The offer price must be less than the price.';
+    }
     if (isMadrasa && (!boardId || !classId)) return 'Choose the board, syllabus and class for this Madrasa Support course.';
     if (format === 'live' && liveProvider === 'meet' && meetUrl.trim() && !/^https:\/\/\S+$/.test(meetUrl.trim())) return 'The meeting link should start with https://';
     if (mode === 'super' && visible === 'Selected institutions' && !tenantIds.length) return 'Pick at least one institution for this course.';
@@ -552,7 +559,6 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
       )}
     </BottomActions>}>
       <Row style={{ justifyContent: 'space-between' }}>
-        {editing ? <IconButton name="chevron-back" label="All courses" size={44} onPress={() => router.replace('/super/courses' as any)} /> : null}
         <T v="h1" style={{ flex: 1 }}>{editing ? 'Edit course' : 'Create course'}</T>
         <Tag text={published ? 'Published' : 'Draft'} tone={published ? 'mint' : 'butter'} />
       </Row>
@@ -684,7 +690,7 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
       </Panel>
       <Panel title="Pricing" right={<T v="small">shown on the course card</T>}>
         <ChoiceChips value={pricing} onChange={setPricing} options={[{ key: 'free', label: 'Free' }, { key: 'once', label: 'One-time' }, { key: 'monthly', label: 'Monthly' }]} />
-        {pricing !== 'free' ? <Row gap={10}><Input label="Course price (₹)" value={price} onChangeText={setPrice} keyboardType="number-pad" /><Input label="Offer price (optional)" value={offer} onChangeText={setOffer} keyboardType="number-pad" /></Row> : null}
+        {pricing !== 'free' ? <Row gap={10}><Input label="Course price (₹)" value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="e.g. 1499" /><Input label="Offer price (optional)" value={offer} onChangeText={setOffer} keyboardType="number-pad" placeholder="Less than the price" /></Row> : null}
         {pricing !== 'free' ? (format === 'live' ? (
           <>
             <Select label="Free trial (live classes)" value={trial} options={['None', '1 days', '3 days', '7 days', '14 days', '30 days']} onChange={setTrial} />
@@ -719,7 +725,7 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
           {lessons.map((l, i) => (
             <Row key={i} gap={8} style={{ borderRadius: 18, borderWidth: 1.5, borderColor: '#D9CCF7', padding: 8 }}>
               <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center' }}><T style={{ color: '#FFF', fontFamily: fonts.semibold }}>{i + 1}</T></View>
-              <View style={{ flex: 1 }}><Input value={l} onChangeText={(v) => setLessons(lessons.map((x, k) => (k === i ? v : x)))} accessibilityLabel={`Lesson ${i + 1} title`} /></View>
+              <View style={{ flex: 1 }}><Input value={l} onChangeText={(v) => setLessons(lessons.map((x, k) => (k === i ? v : x)))} accessibilityLabel={`Lesson ${i + 1} title`} placeholder="Lesson title" /></View>
               <IconButton name="chevron-up" label={`Move lesson ${i + 1} up`} size={30} tint="transparent" onPress={() => move(i, -1)} />
               <IconButton name="chevron-down" label={`Move lesson ${i + 1} down`} size={30} tint="transparent" onPress={() => move(i, 1)} />
               <IconButton name="trash-outline" label={`Remove lesson ${i + 1}`} size={30} tint="transparent" color={colors.red} onPress={() => setLessons(lessons.filter((_, k) => k !== i))} />

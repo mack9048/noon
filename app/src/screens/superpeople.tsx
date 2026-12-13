@@ -14,6 +14,7 @@ import { homeFor, useAuth } from '@/lib/auth';
 import { colors, fonts } from '@/theme/tokens';
 import { SetPasswordModal } from '@/screens/passwords';
 import { ImageHint } from '@/components/ImageHint';
+import { say, confirmBox } from '@/lib/dialog';
 
 export interface TenantRow {
   id: number; name: string; code: string; plan: string; active: boolean; leave_quota?: number;
@@ -30,10 +31,6 @@ export interface UserRow {
 const ROLE_TONE = { admin: 'lav', teacher: 'mint', parent: 'butter', student: 'sky', guest: 'white' } as const;
 const ROLE_LABEL = { admin: 'Admin', teacher: 'Teacher', parent: 'Parent', student: 'Student', guest: 'Guest' } as const;
 const TINTS = [pastel.lav, pastel.sky, pastel.mint, pastel.pink];
-
-function say(msg: string) {
-  if (Platform.OS === 'web') window.alert(msg); else Alert.alert('Noon Learn', msg);
-}
 
 /** Button that signs the super admin in as this user and opens their home screen. */
 function useLogInAs() {
@@ -221,11 +218,6 @@ export function SuperTenantScreen() {
 /* ---------- Create / edit / delete a tenant ---------- */
 type Plan = 'basic' | 'pro' | 'enterprise';
 const PLANS: { key: Plan; label: string }[] = [{ key: 'basic', label: 'Basic' }, { key: 'pro', label: 'Pro' }, { key: 'enterprise', label: 'Enterprise' }];
-
-function confirmBox(msg: string): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(msg));
-  return new Promise((ok) => Alert.alert('Noon Learn', msg, [{ text: 'Cancel', style: 'cancel', onPress: () => ok(false) }, { text: 'Yes', style: 'destructive', onPress: () => ok(true) }]));
-}
 
 export function SuperTenantFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();

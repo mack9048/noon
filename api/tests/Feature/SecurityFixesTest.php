@@ -100,7 +100,7 @@ class SecurityFixesTest extends TestCase
     {
         $this->as(User::factory()->create(['role' => 'super']));
         $code = $this->postJson('/api/super/tenants', [
-            'name' => 'Al Noor', 'admin_name' => 'Admin', 'admin_email' => 'ADMIN@alnoor.test', 'admin_password' => 'password1',
+            'name' => 'Al Noor', 'admin_name' => 'Admin', 'admin_email' => 'ADMIN@alnoor.test', 'admin_password' => 'Madrasa2026x',
         ])->assertCreated()->json('code');
 
         $this->assertMatchesRegularExpression('/^[2-9A-HJ-NP-Z]{6}$/', $code);

@@ -201,6 +201,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/teachers', [StudentController::class, 'teachers']);
         Route::get('/teachers/{id}', [StudentController::class, 'showTeacher'])->whereNumber('id');
         Route::post('/teachers', [StudentController::class, 'storeTeacher']);
+        Route::put('/teachers/{id}', [StudentController::class, 'updateTeacher'])->whereNumber('id');
+        Route::delete('/teachers/{id}', [StudentController::class, 'destroyTeacher'])->whereNumber('id');
         Route::get('/campaigns', [CampaignController::class, 'index']);
         Route::post('/campaigns', [CampaignController::class, 'store']);
         Route::get('/campaigns/{id}', [CampaignController::class, 'show'])->whereNumber('id');
@@ -270,6 +272,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::apiResource('tenants', TenantController::class)->except('show');
         Route::post('/tenants/{tenant}/logo', [TenantController::class, 'logo']);
         Route::get('/users', [ImpersonationController::class, 'users']);
+        Route::put('/users/{user}/block', [ImpersonationController::class, 'block']);
+        Route::delete('/users/guests', [ImpersonationController::class, 'destroyGuests']);
+        Route::delete('/users/{user}', [ImpersonationController::class, 'destroy']);
         Route::post('/users/{user}/impersonate', [ImpersonationController::class, 'start']);
         Route::put('/users/{user}/password', [PasswordAdminController::class, 'superSet']);
 

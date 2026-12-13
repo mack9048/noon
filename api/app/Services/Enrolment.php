@@ -6,9 +6,9 @@ use App\Models\Batch;
 use App\Models\Board;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Passwords;
 use App\Support\Phone;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -43,8 +43,9 @@ class Enrolment
             $student = User::create([
                 'tenant_id' => $tenant->id, 'name' => trim($d['name']), 'role' => 'student',
                 'admission_no' => $admissionNo, 'email' => $email,
-                'age' => isset($d['dob']) && $d['dob'] ? (int) now()->diffInYears($d['dob'], true) : null,
+                'age' => ! empty($d['dob']) ? (int) now()->diffInYears($d['dob'], true) : null,
                 'board_id' => $boardId, 'class_id' => $classId, 'syllabus' => $boardId ? ($d['syllabus'] ?? 'general') : null, 'password' => $studentPassword,
+                'joined_on' => ! empty($d['joined_on']) ? $d['joined_on'] : now()->toDateString(),
             ]);
             $credentials = [['who' => 'student', 'name' => $student->name, 'login' => $admissionNo, 'password' => $studentPassword]];
 
@@ -108,6 +109,6 @@ class Enrolment
 
     private function password(): string
     {
-        return 'Noon-'.Str::password(8, symbols: false);
+        return Passwords::generate();
     }
 }

@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { useBase } from '@/lib/useBase';
 import { setLivePass, type LivePass } from './liveRoom';
 import { colors, fonts } from '@/theme/tokens';
+import { say, confirmBox } from '@/lib/dialog';
 
 export type LiveSession = {
   id: number; title: string; kind: 'class' | 'meeting'; starts_at: string; ends_at: string; duration_min: number;
@@ -30,7 +31,6 @@ const isMeet = (u?: string | null) => !!u && /meet\.google\.com/i.test(u);
 function openMeet(url: string) {
   if (Platform.OS === 'web') window.open(url, '_blank', 'noopener'); else Linking.openURL(url);
 }
-function say(msg: string) { if (Platform.OS === 'web') window.alert(msg); }
 
 /** Join or start a class: Noon Live opens inside the app (an outside link only if Noon Live is off). */
 export async function joinSession(id: number) {
@@ -170,7 +170,7 @@ function LiveForm({ value, onClose, onSaved }: { value: LiveSession | 'new' | nu
   };
   const remove = async () => {
     if (!editing) return;
-    if (Platform.OS === 'web' && !window.confirm('Cancel and delete this live class?')) return;
+    if (!(await confirmBox('Cancel and delete this live class?', { yes: 'Delete class', danger: true }))) return;
     try { await api.del(`/staff/live-sessions/${editing.id}`); onSaved(true); } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Could not delete.'); }
   };
   return (

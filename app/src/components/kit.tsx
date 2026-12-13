@@ -1,4 +1,5 @@
 // Small building blocks shared by the screens from the design canvas.
+import { say } from '@/lib/dialog';
 import React from 'react';
 import { Alert, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -172,6 +173,5 @@ export function demoNote(text = 'This feature is coming soon, in sha Allah.') {
   const msg = /^Demo[:\s]/i.test(text) || /\(demo\)|step \d/i.test(text)
     ? 'This feature is coming soon, in sha Allah. We are working on it.'
     : text;
-  if (Platform.OS === 'web') (globalThis as any).alert?.(msg);
-  else Alert.alert('Noon Learn', msg);
+  say(msg);
 }

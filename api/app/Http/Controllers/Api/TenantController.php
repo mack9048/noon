@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Fee;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Rules\PersonName;
+use App\Rules\StrongPassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -29,11 +32,11 @@ class TenantController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'min:3', 'max:120', 'regex:/\p{L}/u', "regex:/^[\p{L}\p{N} &.,'’()-]+$/u"],
             'plan' => ['sometimes', 'in:basic,pro,enterprise'],
-            'admin_name' => ['required', 'string', 'max:80'],
+            'admin_name' => ['required', 'string', 'max:80', new PersonName],
             'admin_email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'admin_password' => ['required', 'string', 'min:8'],
+            'admin_password' => ['required', 'string', 'max:255', new StrongPassword],
         ]);
         $tenant = Tenant::create([
             'name' => $data['name'],
@@ -80,7 +83,7 @@ class TenantController extends Controller
             'active' => ['sometimes', 'boolean'],
             'leave_quota' => ['sometimes', 'integer', 'between:0,365'],
             // Optional: reset the password of the institution's first admin
-            'admin_password' => ['sometimes', 'nullable', 'string', 'min:8'],
+            'admin_password' => ['sometimes', 'nullable', 'string', 'max:255', new StrongPassword],
         ]);
         // Country, currency, phone code and school details, as the institution itself can set them.
         $tenant->update(collect($data)->except('admin_password')->all() + collect(InstitutionController::rules($request))->except('name')->all());
@@ -107,6 +110,13 @@ class TenantController extends Controller
             $tenant->update(['active' => false]);
 
             return response()->noContent();
+        }
+        $request->validate(['confirm' => ['required', 'string']]);
+        if (strtoupper(trim($request->input('confirm'))) !== strtoupper($tenant->code)) {
+            abort(422, 'Type the institution code to confirm.');
+        }
+        if (Fee::where('tenant_id', $tenant->id)->where('status', 'paid')->exists()) {
+            abort(422, 'This institution has paid fees on record, so it cannot be deleted. Suspend it instead.');
         }
         DB::transaction(function () use ($tenant) {
             $ids = $tenant->users()->pluck('id');

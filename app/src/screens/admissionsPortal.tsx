@@ -15,9 +15,12 @@ import { useApi } from '@/lib/useApi';
 import { refreshApplications, useApplications, type AppStatus } from '@/lib/admissions';
 import { colors, fonts } from '@/theme/tokens';
 import { CoursePicker, EnrollmentsPanel, MadrasaPicker, type Placement } from './enrollments';
+import { say, confirmBox } from '@/lib/dialog';
+import { nameProblem, passwordProblem, phoneProblem } from '@/lib/validate';
+import { PhoneInput } from '@/components/PhoneInput';
 
 /* ---------- shared bits ---------- */
-export type Credential = { who: 'student' | 'parent'; name: string; login: string; password: string | null };
+export type Credential = { who: 'student' | 'parent' | 'teacher'; name: string; login: string; password: string | null };
 type StudentRow = { id: number; name: string; admission_no: string | null; cls: string | null; class_id: number | null; board: string | null; parent: string | null; parent_phone: string | null; blocked: boolean };
 type StudentDetail = StudentRow & { email: string | null; batch_ids?: number[]; batches: { id: number; name: string }[]; courses: { id: number; title: string; progress: number }[]; joined: string };
 export type Campaign = { id: number; code: string; title: string; year: string | null; classes: string[]; seats: number | null; opens_on: string | null; closes_on: string | null; description: string | null; fee_note: string | null; status: 'open' | 'closed'; is_open: boolean; leads: number; applications: number; admitted: number; seats_left: number | null };
@@ -35,7 +38,6 @@ const sourceLabel = (s: string) => SOURCES.find(([k]) => k === s)?.[1] ?? s;
 const TINTS = [pastel.lav, pastel.sky, pastel.mint, pastel.pink];
 const PUBLIC_BASE = 'https://noonlearn.com/admission/';
 
-function say(msg: string) { if (Platform.OS === 'web') window.alert(msg); }
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.friendly : fallback);
 async function copy(text: string) {
   try { await (globalThis as any).navigator?.clipboard?.writeText(text); say('Copied.'); } catch { say(text); }
@@ -64,14 +66,15 @@ function Pill({ label, icon, onPress, filled }: { label: string; icon: keyof typ
 
 /** Logins made on admission, shown once, with copy and WhatsApp buttons. */
 export function CredentialsCard({ creds, phone }: { creds: Credential[]; phone?: string | null }) {
-  const text = ['Assalamu alaikum! Your Noon Learn logins:', ...creds.map((c) => `${c.who === 'student' ? 'Student' : 'Parent'} (${c.name}): ${c.login}${c.password ? ` / ${c.password}` : ' (existing password)'}`), 'Open: https://noonlearn.com/login'].join('\n');
+  const roleOf = (w: string) => (w === 'student' ? 'Student' : w === 'teacher' ? 'Teacher' : 'Parent');
+  const text = ['Assalamu alaikum! Your Noon Learn logins:', ...creds.map((c) => `${roleOf(c.who)} (${c.name}): ${c.login}${c.password ? ` / ${c.password}` : ' (existing password)'}`), 'Open: https://noonlearn.com/login'].join('\n');
   return (
     <Card tint={colors.mint[0]} style={{ gap: 10 }}>
       <Row gap={8}><Ionicons name="checkmark-circle" size={22} color={colors.green} /><T v="h3">Logins created</T></Row>
-      <T v="small">Passwords are shown only now. Share them with the family.</T>
+      <T v="small">Passwords are shown only now. {creds.every((c) => c.who === 'teacher') ? 'Share these login details with the teacher.' : 'Share them with the family.'}</T>
       {creds.map((c) => (
         <View key={c.who + c.login} style={{ backgroundColor: '#FFF', borderRadius: 16, padding: 12, gap: 2 }}>
-          <T v="small">{c.who === 'student' ? 'Student' : 'Parent'} · {c.name}</T>
+          <T v="small">{roleOf(c.who)} · {c.name}</T>
           <T style={{ fontFamily: fonts.semibold }} selectable>Login: {c.login}</T>
           <T style={{ fontFamily: fonts.semibold }} selectable>{c.password ? `Password: ${c.password}` : 'Uses their existing password'}</T>
         </View>
@@ -179,9 +182,9 @@ export function AdminStudentEditScreen() {
   const toggleBatch = (bid: number) => setF({ ...f, batch_ids: f.batch_ids.includes(bid) ? f.batch_ids.filter((x) => x !== bid) : [...f.batch_ids, bid] });
   const save = async () => {
     setErr(null);
-    if (f.name.trim().length < 2) return setErr('Enter the student name.');
+    const bad = nameProblem(f.name, 'student name') || (f.parent_name.trim() ? nameProblem(f.parent_name, 'parent name') : null) || phoneProblem(f.parent_phone, false);
+    if (bad) return setErr(bad);
     if (!f.admission_no.trim()) return setErr('Enter the admission no. (it is the student\'s login).');
-    if (f.parent_phone && f.parent_phone.replace(/\D/g, '').length < 9) return setErr('Enter a full WhatsApp number with country code.');
     setBusy(true);
     try {
       await api.put(`/admin/students/${id}`, { name: f.name.trim(), admission_no: f.admission_no.trim(), email: f.email.trim() || null,
@@ -199,7 +202,7 @@ export function AdminStudentEditScreen() {
       </Panel>
       <Panel title="PARENT">
         <Input label="Parent name" value={f.parent_name} onChangeText={set('parent_name')} placeholder="Father / mother / guardian" />
-        <Input label="WhatsApp number" value={f.parent_phone} onChangeText={set('parent_phone')} keyboardType="phone-pad" placeholder="+91 98765 43210" />
+        <PhoneInput label="WhatsApp number" value={f.parent_phone} onChange={set('parent_phone')} />
         <T v="small">Parents use the student's login. This number is used to contact them and for WhatsApp codes.</T>
       </Panel>
       <Panel title="BATCHES">
@@ -232,7 +235,7 @@ export function AdminStudentEditScreen() {
 
 /* ---------- New student (single admission) ---------- */
 export function NewStudentScreen() {
-  const [f, setF] = useState({ name: '', dob: '', admission_no: '', email: '', parent_name: '', parent_phone: '', parent_email: '', password: '' });
+  const [f, setF] = useState({ name: '', joined_on: new Date().toISOString().slice(0, 10), admission_no: '', email: '', parent_name: '', parent_phone: '', parent_email: '', password: '' });
   const [madrasa, setMadrasa] = useState(false);
   const [place, setPlace] = useState<Placement>({ board: null, syllabus: 'general', cls: null });
   const [courseIds, setCourseIds] = useState<number[]>([]);
@@ -244,8 +247,9 @@ export function NewStudentScreen() {
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const save = async () => {
     setErr(null);
-    if (f.name.trim().length < 2) return setErr('Enter the student name.');
-    if (f.parent_phone && f.parent_phone.replace(/\D/g, '').length < 9) return setErr('Enter a full parent phone number with country code.');
+    const bad = nameProblem(f.name, 'student name') || (f.parent_name.trim() ? nameProblem(f.parent_name, 'parent name') : null) || phoneProblem(f.parent_phone, false) || (f.password ? passwordProblem(f.password) : null);
+    if (bad) return setErr(bad);
+    if (f.joined_on > new Date().toISOString().slice(0, 10)) return setErr('The join date cannot be in the future.');
     if (madrasa && (!place.board || !place.cls)) return setErr('Choose the Madrasa Support board, syllabus and class, or switch Madrasa Support off.');
     setBusy(true);
     try {
@@ -262,7 +266,7 @@ export function NewStudentScreen() {
         <Header title="Student added" subtitle={`${done.student.name}${done.student.cls ? ` · Class ${done.student.cls}` : ''}`} />
         <CredentialsCard creds={done.credentials} phone={done.student.parent_phone} />
         <Row gap={10} style={{ marginTop: 14 }}>
-          <View style={{ flex: 1 }}><Button title="Add another" kind="ghost" icon="person-add-outline" onPress={() => { setDone(null); setCourseIds([]); setF({ ...f, name: '', dob: '', admission_no: '', email: '', parent_name: '', parent_phone: '', parent_email: '', password: '' }); }} /></View>
+          <View style={{ flex: 1 }}><Button title="Add another" kind="ghost" icon="person-add-outline" onPress={() => { setDone(null); setCourseIds([]); setF({ ...f, name: '', joined_on: new Date().toISOString().slice(0, 10), admission_no: '', email: '', parent_name: '', parent_phone: '', parent_email: '', password: '' }); }} /></View>
           <View style={{ flex: 1 }}><Button title="Open record" icon="arrow-forward" onPress={() => router.replace(`/admin/students/${done.student.id}` as any)} /></View>
         </Row>
       </Screen>
@@ -273,7 +277,7 @@ export function NewStudentScreen() {
       <Header title="New student" subtitle="Admit one student. The student's and parent's logins are created for you." />
       <Panel title="STUDENT">
         <Input label="Full name" value={f.name} onChangeText={set('name')} placeholder="eg. Rayan Ahmed" />
-        <Row gap={10}><DateInput label="Date of birth (optional)" value={f.dob} onChange={set('dob')} max={new Date().toISOString().slice(0, 10)} /><Input label="Admission no. (optional)" value={f.admission_no} onChangeText={set('admission_no')} placeholder="Auto" autoCapitalize="characters" /></Row>
+        <Row gap={10}><DateInput label="Join date" value={f.joined_on} onChange={set('joined_on')} max={new Date().toISOString().slice(0, 10)} /><Input label="Admission no. (optional)" value={f.admission_no} onChangeText={set('admission_no')} placeholder="Auto" autoCapitalize="characters" /></Row>
         <Input label="Student email (optional)" value={f.email} onChangeText={set('email')} placeholder="for password reset by email" keyboardType="email-address" autoCapitalize="none" />
       </Panel>
       <Panel title="BATCH" right={<T v="small">optional</T>}>
@@ -291,7 +295,7 @@ export function NewStudentScreen() {
       </Panel>
       <Panel title="PARENT">
         <Input label="Parent name" value={f.parent_name} onChangeText={set('parent_name')} placeholder="Father / mother / guardian" />
-        <Input label="WhatsApp number" value={f.parent_phone} onChangeText={set('parent_phone')} placeholder="+91 98765 43210" keyboardType="phone-pad" />
+        <PhoneInput label="WhatsApp number" value={f.parent_phone} onChange={set('parent_phone')} />
         <Input label="Parent email (optional)" value={f.parent_email} onChangeText={set('parent_email')} keyboardType="email-address" autoCapitalize="none" />
         <T v="small">If this phone already has a parent login here (a brother or sister studies here), the same parent account is used.</T>
       </Panel>
@@ -584,7 +588,7 @@ export function CampaignFormScreen() {
     } catch (e) { setErr(errText(e, 'Could not save.')); } finally { setBusy(false); }
   };
   const remove = async () => {
-    if (Platform.OS === 'web' && !window.confirm('Delete this campaign? Its leads and applications are kept.')) return;
+    if (!(await confirmBox('Delete this campaign? Its leads and applications are kept.', { yes: 'Delete', danger: true }))) return;
     try { await api.del(`/admin/campaigns/${id}`); router.replace('/admin/admissions?tab=campaigns' as any); } catch (e) { setErr(errText(e, 'Could not delete.')); }
   };
   return (
@@ -738,7 +742,10 @@ export function AdminTeachersRealScreen() {
   const [creds, setCreds] = useState<Credential[] | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const save = async () => {
-    setErr(null); setBusy(true);
+    setErr(null);
+    const bad = nameProblem(f.name) || phoneProblem(f.phone, !f.email.trim()) || (f.password ? passwordProblem(f.password) : null);
+    if (bad) return setErr(bad);
+    setBusy(true);
     try {
       const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
       const r = await api.post<{ credentials: Credential[] }>('/admin/teachers', body);
@@ -775,9 +782,10 @@ export function AdminTeachersRealScreen() {
         ) : (
           <Card style={{ gap: 12 }}>
             <Input label="Full name" value={f.name} onChangeText={set('name')} placeholder="eg. Ustad Ahmed" />
-            <Input label="Email (login)" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
-            <Input label="Phone / WhatsApp" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+91 98765 43210" />
-            <Input label="Password (optional)" value={f.password} onChangeText={set('password')} autoCapitalize="none" placeholder="Leave empty to create one" />
+            <Input label="Email (login)" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoComplete="off" />
+            <PhoneInput label="Phone / WhatsApp" value={f.phone} onChange={set('phone')} />
+            <Input label="Password (optional)" value={f.password} onChangeText={set('password')} autoCapitalize="none" autoComplete="new-password" placeholder="Leave empty: a safe password is created" />
+            <T v="small">If you type one: 8+ characters with letters and numbers.</T>
             <T v="small">Give an email or a phone number; the teacher logs in with it.</T>
             {err ? <T style={{ color: colors.red }}>{err}</T> : null}
             <Button title="Add teacher" icon="checkmark-circle-outline" onPress={save} loading={busy} disabled={f.name.trim().length < 2 || (!f.email.trim() && !f.phone.trim())} />

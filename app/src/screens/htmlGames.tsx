@@ -184,7 +184,7 @@ export function GameFormScreen() {
     </BottomActions>}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={8}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/super/games' as any))} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={20} color={colors.ink} /></Pressable>
+          
           <T v="h1">{editing ? 'Edit game' : 'Upload game'}</T>
         </Row>
         {editing ? <Button title="Test play" kind="ghost" icon="play" onPress={() => router.push(`/super/games/play/${id}` as any)} /> : null}

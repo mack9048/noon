@@ -43,9 +43,52 @@ class ImpersonationController extends Controller
                 'login' => $u->email ?? $u->admission_no ?? $u->phone,
                 'admission_no' => $u->admission_no,
                 'tenant_id' => $u->tenant_id, 'tenant_name' => $u->tenant?->name, 'tenant_code' => $u->tenant?->code,
-                'blocked' => (bool) $u->blocked,
+                'blocked' => (bool) $u->blocked, 'phone' => $u->phone, 'age' => $u->age,
+                'created_at' => $u->created_at?->toIso8601String(),
                 'parent' => $u->role === 'student' && $u->parent ? ['name' => $u->parent->name, 'phone' => $u->parent->phone] : null,
             ]);
+    }
+
+    /** Block or unblock any account except a super admin (blocked people cannot log in). */
+    public function block(Request $request, User $user)
+    {
+        abort_if($user->role === 'super', 403, 'You cannot block a super admin.');
+        $data = $request->validate(['blocked' => ['required', 'boolean']]);
+        $user->forceFill(['blocked' => (bool) $data['blocked']])->save();
+        if ($data['blocked']) {
+            $user->tokens()->delete();
+        }
+        Log::warning('Account '.($data['blocked'] ? 'blocked' : 'unblocked').' by super admin', ['by' => $request->user()->id, 'user_id' => $user->id]);
+
+        return ['id' => $user->id, 'blocked' => (bool) $user->blocked];
+    }
+
+    /** Remove staff or guest accounts (kept in the trash, never hard-deleted). Never the last admin of an institution. */
+    public function destroy(Request $request, User $user)
+    {
+        abort_if($user->role === 'super', 403, 'You cannot remove a super admin.');
+        if ($user->role === 'admin' && $user->tenant_id && User::where('tenant_id', $user->tenant_id)->where('role', 'admin')->count() <= 1) {
+            abort(422, 'This is the only admin of the institution. Add another admin first.');
+        }
+        $user->tokens()->delete();
+        $user->delete();
+        Log::warning('Account removed by super admin', ['by' => $request->user()->id, 'user_id' => $user->id, 'role' => $user->role]);
+
+        return response()->noContent();
+    }
+
+    /** Remove many guest accounts at once. */
+    public function destroyGuests(Request $request)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['integer']]);
+        $users = User::where('role', 'guest')->whereIn('id', $data['ids'])->get();
+        foreach ($users as $u) {
+            $u->tokens()->delete();
+            $u->delete();
+        }
+        Log::warning('Guests removed by super admin', ['by' => $request->user()->id, 'count' => $users->count()]);
+
+        return ['removed' => $users->count()];
     }
 
     public function start(Request $request, User $user)

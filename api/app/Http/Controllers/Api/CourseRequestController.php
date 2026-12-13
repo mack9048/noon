@@ -7,6 +7,7 @@ use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Courses made by institution admins go to Noon Learn (super admin) for approval.
@@ -20,7 +21,7 @@ class CourseRequestController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'description' => ['required', 'string', 'min:3', 'max:500'],
             'category' => ['required', 'string', 'max:60'],
             'level' => ['nullable', 'string', 'max:30'],
             'cover' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
@@ -28,7 +29,7 @@ class CourseRequestController extends Controller
             'is_free' => ['boolean'],
             'price' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'offer_price' => ['nullable', 'integer', 'min:0', 'max:1000000'],
-            'lessons' => ['nullable', 'array', 'max:200'],
+            'lessons' => ['required', 'array', 'min:1', 'max:200'],
             'lessons.*' => ['string', 'max:160'],
             'trial_days' => ['sometimes', 'integer', 'min:0', 'max:60'],
             'trial_lessons' => ['sometimes', 'integer', 'min:0', 'max:50'],
@@ -36,6 +37,12 @@ class CourseRequestController extends Controller
             'syllabus' => ['nullable', 'in:general,english'],
             'class_id' => ['nullable', 'integer', Rule::exists('school_classes', 'id')],
         ]);
+        if (empty($data['is_free']) && (empty($data['price']) || $data['price'] < 1)) {
+            throw ValidationException::withMessages(['price' => ['Enter the course price.']]);
+        }
+        if (! empty($data['offer_price']) && ! empty($data['price']) && $data['offer_price'] >= $data['price']) {
+            throw ValidationException::withMessages(['offer_price' => ['The offer price must be less than the price.']]);
+        }
         $data = CourseController::checkMadrasa($data);
         $course = Course::create(collect($data)->except('lessons')->all() + ['tenant_id' => $user->tenant_id, 'status' => 'pending', 'level' => $data['level'] ?? 'Beginner']);
         foreach ($data['lessons'] ?? [] as $i => $title) {

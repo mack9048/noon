@@ -9,6 +9,9 @@ use App\Models\Lead;
 use App\Models\SchoolClass;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Rules\PersonName;
+use App\Rules\PhoneNumber;
+use App\Rules\StrongPassword;
 use App\Services\Auth\OtpService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
@@ -136,7 +139,7 @@ class AuthController extends Controller
             'login' => ['required_without:phone', 'nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'otp' => ['required', 'digits:6'],
-            'password' => ['required', 'string', 'min:8', 'max:255'],
+            'password' => ['required', 'string', 'max:255', new StrongPassword],
         ]);
         $login = trim((string) ($data['login'] ?? $data['phone']));
 
@@ -165,7 +168,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'different:current_password'],
+            'password' => ['required', 'string', 'max:255', new StrongPassword, 'different:current_password'],
         ]);
         $user = $request->user();
         if (! Hash::check($data['current_password'], $user->password)) {
@@ -193,9 +196,9 @@ class AuthController extends Controller
     public function guest(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => ['required', 'string', 'min:2', 'max:80', new PersonName],
             'age' => ['nullable', 'integer', 'between:3,99'],
-            'parent_phone' => ['nullable', 'string', 'max:30'],
+            'parent_phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
             'otp' => ['nullable', 'digits:6'],
             'board_id' => ['nullable', 'exists:boards,id'],
             'class_id' => ['nullable', 'exists:school_classes,id'],

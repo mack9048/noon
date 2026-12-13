@@ -5,18 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     public const ROLES = ['guest', 'student', 'parent', 'teacher', 'admin', 'super'];
 
     protected $fillable = [
-        'tenant_id', 'name', 'role', 'email', 'phone', 'admission_no', 'age', 'board_id', 'class_id', 'syllabus', 'password',
+        'tenant_id', 'name', 'role', 'email', 'phone', 'admission_no', 'age', 'joined_on', 'board_id', 'class_id', 'syllabus', 'password',
     ];
 
     /** Mirror column defaults so a new model behaves like a loaded one. */

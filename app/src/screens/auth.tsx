@@ -191,7 +191,7 @@ export function LoginScreen() {
       <Segmented value={mode} onChange={setMode} options={[{ key: 'password', label: 'Password' }, { key: 'whatsapp', label: 'WhatsApp code' }]} />
       {mode === 'whatsapp' ? <WhatsAppLogin /> : <>
       <IconField label="Phone, email or admission no." icon="person-outline" value={id} onChangeText={setId} autoCapitalize="none" autoComplete="username"
-        placeholder="Phone number or email" returnKeyType="next" />
+        placeholder="Phone, email or admission no. (e.g. 8XNJQ6-0001)" returnKeyType="next" />
       <IconField label="Password" icon="lock-closed-outline" value={pw} onChangeText={setPw} secure autoComplete="current-password"
         placeholder="Your password" returnKeyType="go" onSubmitEditing={() => id && pw && submit()} />
       <Pressable accessibilityRole="link" onPress={() => router.push('/forgot' as any)} style={{ alignSelf: 'flex-end', paddingVertical: 2 }}>

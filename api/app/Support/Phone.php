@@ -38,4 +38,31 @@ class Phone
     {
         return ! str_contains($input, '@') && preg_match('/^\+?[\d\s\-()]{8,20}$/', $input) === 1;
     }
+
+    /** Can this really be a phone number? 8-15 digits with country code; India: 10 digits starting 6-9. */
+    public static function isValid(string $input): bool
+    {
+        $n = self::normalize($input);
+        if ($n === null || ! preg_match('/^[1-9]\d{7,14}$/', $n)) {
+            return false;
+        }
+        if (str_starts_with($n, '91')) {
+            return preg_match('/^91[6-9]\d{9}$/', $n) === 1;
+        }
+
+        return true;
+    }
+
+    /** "919746487506" → "+91 97464 87506" (others: "+971 501234567"). */
+    public static function display(?string $n): ?string
+    {
+        if (! $n) {
+            return null;
+        }
+        if (preg_match('/^91(\d{5})(\d{5})$/', $n, $m)) {
+            return "+91 {$m[1]} {$m[2]}";
+        }
+
+        return '+'.$n;
+    }
 }
