@@ -34,14 +34,7 @@ export function ChatListScreen() {
 
   const listView = (
     <View style={{ flex: 1 }}>
-      <Header title="Chats" back={false} right={(
-        <Row gap={8}>
-          <IconButton name="camera-outline" label="Camera" size={44} onPress={() => demoNote('Demo: share a photo of your work with your teacher.')} />
-          <IconButton name="ellipsis-vertical" label="More options" size={44} onPress={() => demoNote('Demo: chat settings.')} />
-        </Row>
-      )} />
-      <Segmented value={tab} onChange={setTab} activeColor={colors.ink}
-        options={[{ key: 'chats', label: unreadChats ? `Chats · ${unreadChats}` : 'Chats' }, { key: 'status', label: 'Status' }, { key: 'calls', label: 'Calls' }]} />
+      <Header title="Chats" back={false} />
       {tab === 'chats' ? (
         <>
           <View style={{ marginTop: 10, height: 48, borderRadius: 24, backgroundColor: '#FFF', borderWidth: 1.5, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 }}>
@@ -95,12 +88,7 @@ export function ChatListScreen() {
     );
   }
   return (
-    <Screen overlay={(
-      <Pressable accessibilityRole="button" accessibilityLabel="New chat" onPress={() => demoNote('Demo: start a chat with a teacher or the office.')}
-        style={{ position: 'absolute', right: 16, bottom: 104, width: 60, height: 60, borderRadius: 22, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name="chatbubble-ellipses-outline" size={24} color="#FFF" />
-      </Pressable>
-    )}>{listView}</Screen>
+    <Screen>{listView}</Screen>
   );
 }
 

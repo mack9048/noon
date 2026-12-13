@@ -357,7 +357,6 @@ export function ExploreScreen() {
         <TileRows cols={3} gap={10}>
           <IconTile gradient={['#B05CF0', '#7B2FD8']} icon="sparkles" label="Stories" onPress={go('/audio')} />
           <IconTile gradient={['#4C8DF6', '#1F5FE0']} icon="bulb" label="Quiz" onPress={go('/games')} />
-          <IconTile gradient={['#F2782B', '#D2500E']} icon="moon" label="Special Days" onPress={() => demoNote('Demo: Islamic calendar and special days come soon.')} />
         </TileRows>
       </View>
 

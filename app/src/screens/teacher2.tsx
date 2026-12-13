@@ -466,9 +466,7 @@ export function TeacherProfileScreen() {
       chips={(batches?.length ? batches : [{ id: 0, name: 'No batches yet' }]).map((b, i) => ({ text: b.name, tint: [colors.lav, colors.sky, colors.mint][i % 3] }))}
       rows={profileRows(user)}
       tiles={[
-        { label: 'My timetable', icon: 'calendar-outline', tint: colors.sky, note: 'Coming soon: your weekly timetable shows here.' },
         { label: 'My leave', icon: 'airplane-outline', tint: colors.pink, href: '/teacher/leave' },
-        { label: 'Salary slips', icon: 'cash-outline', tint: colors.butter, note: 'Coming soon: monthly salary slips show here.' },
         { label: 'Settings', icon: 'settings-outline', tint: colors.lav, href: '/teacher/settings' },
       ]} settingsHref="/teacher/settings" />
   );
@@ -480,20 +478,16 @@ export function TeacherSettingsScreen() {
       { title: 'Classes', rows: [
         { icon: 'alarm-outline', tint: T_.sky, label: 'Class reminders', sub: '15 min before each class', toggle: true },
         { icon: 'videocam-outline', tint: T_.pink, label: 'Auto-record live classes', sub: 'Recordings go to Done lessons', toggle: false },
-        { icon: 'flash-outline', tint: T_.butter, label: 'Default test time', value: '5 min' },
       ] },
       { title: 'Messages', rows: [
         { icon: 'people-outline', tint: T_.mint, label: 'Parent messages', sub: 'Allow parents to message me', toggle: true },
         { icon: 'chatbubbles-outline', tint: T_.lav, label: 'Class group chat', sub: 'Students can post in class groups', toggle: true },
-        { icon: 'moon-outline', tint: T_.sky, label: 'Quiet hours', value: '9 PM – 7 AM' },
       ] },
       { title: 'Account', rows: [
         { icon: 'storefront-outline', tint: T_.butter, label: 'Shop', sub: 'Books, charts and cards · my orders', href: '/teacher/shop' },
-        { icon: 'globe-outline', tint: T_.butter, label: 'Language', value: 'English' },
         { icon: 'contrast-outline', tint: T_.lav, label: 'Dark mode', toggle: false },
         { icon: 'key-outline', tint: T_.pink, label: 'Change password', href: '/account/password' },
         { icon: 'trash-outline', tint: T_.pink, label: 'Delete my account', href: '/account/delete' },
-        { icon: 'shield-checkmark-outline', tint: T_.mint, label: 'Privacy policy' },
       ] },
     ]} />
   );

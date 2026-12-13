@@ -53,3 +53,4 @@ Not yet done / unverified: see final report.
 - Delete my account: POST /me/delete (password confirm; not super / last admin), screen /account/delete, linked from every role's settings (App Store rule 5.1.1(v)).
 - Students inside a class see only 'Class N' and their lessons: board / syllabus / medium text hidden on course cards and course page (Safwan).
 - Teacher 'Review work' no longer shows made-up students/scores: it opens Course management (real Student Work list).
+- Removed dead 'coming soon' buttons found in a browser click-through: chat camera/menu/new-chat and empty Status/Calls tabs, Special Days, fake Campus life tiles, Switch student, teacher timetable/salary/test-time/quiet-hours/language, admin Subscription. Privacy policy now opens the website page. PDF first view fits the whole page.

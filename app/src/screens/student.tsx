@@ -275,7 +275,6 @@ export function SettingsScreen() {
       <Section title="Account" />
       <Card style={{ paddingVertical: 4 }}>
         {row('calendar-outline', colors.lav, 'Academic year', <SmallButton title={year} onPress={() => setYear(year === '2026–27' ? '2025–26' : '2026–27')} />, undefined, true)}
-        {row('swap-horizontal', colors.mint, 'Switch student', chev, () => demoNote('Demo: parents with more than one child switch here.'))}
         {row('ribbon-outline', colors.lav, 'My certificates', chev, () => router.push('/student/certificates' as any))}
         {row('key-outline', colors.butter, 'Change password', chev, () => router.push('/account/password' as any))}
         {row('trash-outline', colors.pink, 'Delete my account', chev, () => router.push('/account/delete' as any))}
@@ -283,7 +282,7 @@ export function SettingsScreen() {
       <Section title="More" />
       <Card style={{ paddingVertical: 4 }}>
         {row('moon-outline', colors.sky, 'Dark mode', <Switch value={dark} onValueChange={setDark} accessibilityLabel="Dark mode" />, undefined, true)}
-        {row('shield-checkmark-outline', colors.mint, 'Privacy policy', chev, () => demoNote('Demo: links to your privacy policy page.'))}
+        {row('shield-checkmark-outline', colors.mint, 'Privacy policy', chev, () => Linking.openURL('https://www.noonlearn.com/privacy'))}
         {row('information-circle-outline', colors.lav, 'App details', <T v="small">v1.0</T>)}
       </Card>
       <Pressable accessibilityRole="button" onPress={() => logout().then(() => router.replace('/login' as any))}

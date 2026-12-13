@@ -72,25 +72,11 @@ export function HomeScreen() {
 
       <GameCarousel base={base} />
 
-      <T v="h2" style={{ marginTop: 18, marginBottom: 10 }}>Campus life</T>
-      <TileRows cols={3} gap={10}>
-        {CAMPUS_LIFE.map((l) => (
-          <Pressable key={l.name} accessibilityRole="button" accessibilityLabel={l.name} onPress={() => demoNote(`Demo: ${l.name} opens here once your institution posts it.`)}
-            style={{ height: 112, borderRadius: 22, backgroundColor: l.tint[0], padding: 12, justifyContent: 'space-between' }}>
-            <Ionicons name={l.icon} size={28} color={l.tint[1]} />
-            <View>
-              <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: l.tint[1] }}>{l.name}</Text>
-              <Text style={{ fontFamily: fonts.regular, fontSize: 11, color: l.tint[1] }}>{l.meta}</Text>
-            </View>
-          </Pressable>
-        ))}
-      </TileRows>
 
       <T v="h2" style={{ marginTop: 18, marginBottom: 10 }}>Explore</T>
       <TileRows cols={3} gap={10}>
         <IconTile gradient={['#B05CF0', '#7B2FD8']} icon="sparkles" label="Stories" onPress={() => router.push(`${base}/audio` as any)} />
         <IconTile gradient={['#4C8DF6', '#1F5FE0']} icon="bulb" label="Quiz" onPress={() => router.push(`${base}/games` as any)} />
-        <IconTile gradient={['#F2782B', '#D2500E']} icon="moon" label="Special Days" onPress={() => demoNote('Demo: Islamic calendar and special days come soon.')} />
       </TileRows>
     </Screen>
   );
