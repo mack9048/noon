@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Empty, Header, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { Avatar, Band, Chips, ListRow, pastel, Section, SmallButton, Tag } from '@/components/kit';
+import { nameProblem, passwordProblem } from '@/lib/validate';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { homeFor, useAuth } from '@/lib/auth';
@@ -24,7 +25,7 @@ export interface TenantRow {
 export interface UserRow {
   id: number; name: string; role: 'admin' | 'teacher' | 'parent' | 'student' | 'guest';
   login: string | null; admission_no: string | null;
-  tenant_id: number | null; tenant_name: string | null; tenant_code: string | null; blocked: boolean;
+  tenant_id: number | null; tenant_name: string | null; tenant_code: string | null; blocked: boolean; phone?: string | null; age?: number | null; created_at?: string | null;
   parent?: { name: string; phone: string | null } | null;
 }
 
@@ -61,6 +62,18 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
 function UserList({ rows, showTenant }: { rows: UserRow[]; showTenant: boolean }) {
   const { go, busyId } = useLogInAs();
   const [pick, setPick] = useState<UserRow | null>(null);
+  const [gone, setGone] = useState<number[]>([]);
+  const [flip, setFlip] = useState<Record<number, boolean>>({});
+  const toggle = async (u: UserRow) => {
+    try { const r = await api.put<{ blocked: boolean }>(`/super/users/${u.id}/block`, { blocked: !(flip[u.id] ?? u.blocked) }); setFlip({ ...flip, [u.id]: r.blocked }); say(r.blocked ? `${u.name} blocked.` : `${u.name} unblocked.`); }
+    catch (e) { say(e instanceof ApiError ? e.friendly : 'Could not update.', 'error'); }
+  };
+  const drop = async (u: UserRow) => {
+    if (!(await confirmBox(`Remove ${u.name}? They can no longer sign in. Their records are kept.`, { yes: 'Remove', danger: true }))) return;
+    try { await api.del(`/super/users/${u.id}`); setGone([...gone, u.id]); say(`${u.name} removed.`); }
+    catch (e) { say(e instanceof ApiError ? e.friendly : 'Could not remove.', 'error'); }
+  };
+  rows = rows.filter((u) => !gone.includes(u.id));
   if (!rows.length) return <Empty text="No users found." />;
   return (
     <View style={{ gap: 8 }}>
@@ -68,10 +81,12 @@ function UserList({ rows, showTenant }: { rows: UserRow[]; showTenant: boolean }
       {rows.map((u, i) => (
         <ListRow key={u.id} left={<Avatar name={u.name} size={44} tint={TINTS[i % 4]} />}
           title={u.name}
-          sub={[ROLE_LABEL[u.role], u.login, u.parent ? `Parent: ${u.parent.name}${u.parent.phone ? ` · ${u.parent.phone}` : ''}` : null, showTenant ? u.tenant_name : null, u.blocked ? 'Blocked' : null].filter(Boolean).join(' · ')}
+          sub={[ROLE_LABEL[u.role], u.login, u.parent ? `Parent: ${u.parent.name}${u.parent.phone ? ` · ${u.parent.phone}` : ''}` : null, showTenant ? u.tenant_name : null, (flip[u.id] ?? u.blocked) ? 'Blocked' : null, u.role === 'guest' ? [u.phone, u.age ? `Age ${u.age}` : null, u.created_at ? `Joined ${u.created_at.slice(0, 10)}` : null].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}
           right={<Row gap={6}>
             <SmallButton title="Password" onPress={() => setPick(u)} />
-            <SmallButton title={busyId === u.id ? 'Opening…' : 'Log in as'} filled tint={colors.violet} disabled={busyId !== null || u.blocked} onPress={() => go(u)} />
+            <SmallButton title={(flip[u.id] ?? u.blocked) ? 'Unblock' : 'Block'} onPress={() => toggle(u)} />
+            <SmallButton title="Remove" onPress={() => drop(u)} />
+            <SmallButton title={busyId === u.id ? 'Opening…' : 'Log in as'} filled tint={colors.violet} disabled={busyId !== null || (flip[u.id] ?? u.blocked)} onPress={() => go(u)} />
           </Row>} />
       ))}
     </View>
@@ -178,7 +193,7 @@ export function SuperTenantScreen() {
   const { go, busyId } = useLogInAs();
   const t = tenants?.find((x) => String(x.id) === String(id));
   if (loading && !tenants) return <Loading />;
-  if (!t) return <Screen><Header title="Tenant" /><Empty text="Tenant not found." /></Screen>;
+  if (!t) return <Screen><Header title="Tenant" back backTo="/super/tenants" /><Empty text="Tenant not found." /></Screen>;
   const admin = people?.find((p) => p.role === 'admin');
   const count = (r: UserRow['role']) => people?.filter((p) => p.role === r).length ?? 0;
   const setActive = async (active: boolean) => {
@@ -190,7 +205,7 @@ export function SuperTenantScreen() {
   return (
     <Screen>
       <Band tint={colors.butter[0]} height={200} />
-      <Header title="" right={<Row gap={8}>
+      <Header title="" back backTo="/super/tenants" right={<Row gap={8}>
         <SmallButton title="✎ Edit" onPress={() => router.push(`/super/tenants/${t.id}/edit` as any)} />
         {admin ? <SmallButton title={busyId === admin.id ? 'Opening…' : '↗ Open as admin'} filled tint={colors.violet} disabled={busyId !== null} onPress={() => go(admin)} /> : null}
       </Row>} />
@@ -241,9 +256,15 @@ export function SuperTenantFormScreen() {
 
   const save = async () => {
     setErr(null);
-    if (!f.name.trim()) return setErr('Enter the tenant name.');
-    if (!editing && (!f.admin_name.trim() || !f.admin_email.trim() || f.admin_password.length < 8)) return setErr('Enter the admin name, email and a password of at least 8 characters.');
-    if (editing && f.admin_password && f.admin_password.length < 8) return setErr('The new admin password needs at least 8 characters.');
+    const tn = f.name.trim();
+    const nm = !tn ? 'Enter the tenant name.' : tn.length < 3 || !/\p{L}/u.test(tn) || !/^[\p{L}\p{N}\p{M} .,&'’()-]+$/u.test(tn) ? 'Enter a real institution name (letters and numbers; no special symbols).' : null;
+    if (nm) return setErr(nm);
+    if (!editing) {
+      const an = nameProblem(f.admin_name, 'admin name');
+      if (an) return setErr(an);
+      if (!f.admin_email.trim()) return setErr('Enter the admin email.');
+    }
+    if (!editing || f.admin_password) { const pp = passwordProblem(f.admin_password); if (pp) return setErr(pp); }
     setBusy(true);
     try {
       if (editing) {
@@ -259,11 +280,13 @@ export function SuperTenantFormScreen() {
     } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Could not save.'); } finally { setBusy(false); }
   };
 
+  const [typed, setTyped] = useState('');
   const remove = async () => {
     if (!t) return;
+    if (typed.trim().toUpperCase() !== String(t.code).toUpperCase()) { setErr(`Type the tenant code ${t.code} to confirm.`); return; }
     if (!(await confirmBox(`Delete ${t.name} permanently?\n\nAll its admins, teachers, parents, students, batches, marks and chats are deleted. This cannot be undone.`))) return;
     setBusy(true);
-    try { await api.del(`/super/tenants/${t.id}?permanent=1`); router.replace('/super/tenants' as any); }
+    try { await api.del(`/super/tenants/${t.id}?permanent=1&confirm=${encodeURIComponent(t.code)}`); router.replace('/super/tenants' as any); }
     catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Could not delete.'); setBusy(false); }
   };
 
@@ -309,7 +332,7 @@ export function SuperTenantFormScreen() {
     <Screen>
       <Header title={editing ? 'Edit tenant' : 'New tenant'} subtitle={editing ? `Code ${t?.code}` : 'Creates the institution and its first admin login'} />
       <Card style={{ gap: 14 }}>
-        {field('Tenant name', 'name', { placeholder: 'e.g. Al Noor Institution' })}
+        {field('Tenant name', 'name', { placeholder: 'e.g. Al Noor Institution', autoComplete: 'off', autoCorrect: false, name: 'tenant-name' } as any)}
         <View style={{ gap: 6 }}>
           <T v="small" style={{ fontFamily: fonts.medium }}>Plan</T>
           <Chips value={f.plan} onChange={(p) => setF({ ...f, plan: p })} options={PLANS} />
@@ -336,14 +359,19 @@ export function SuperTenantFormScreen() {
       </Card>
       <Section title={editing ? 'Admin login' : 'First admin'} />
       <Card style={{ gap: 14 }}>
-        {!editing ? field('Admin name', 'admin_name', { placeholder: 'e.g. Office Admin' }) : null}
-        {!editing ? field('Admin email (login)', 'admin_email', { placeholder: 'admin@example.com', keyboardType: 'email-address', autoCapitalize: 'none' }) : null}
-        {field(editing ? 'New admin password (leave empty to keep)' : 'Admin password', 'admin_password', { secureTextEntry: true, placeholder: 'At least 8 characters', autoCapitalize: 'none' })}
+        {!editing ? field('Admin name', 'admin_name', { placeholder: 'e.g. Office Admin', autoComplete: 'off', autoCorrect: false } as any) : null}
+        {!editing ? field('Admin email (login)', 'admin_email', { placeholder: 'admin@example.com', keyboardType: 'email-address', autoCapitalize: 'none', autoComplete: 'off' } as any) : null}
+        {field(editing ? 'New admin password (leave empty to keep)' : 'Admin password', 'admin_password', { secureTextEntry: true, placeholder: 'At least 8 characters, letters and numbers', autoCapitalize: 'none', autoComplete: 'new-password' } as any)}
       </Card>
       {err ? <T style={{ color: '#C0392B', marginTop: 12 }}>{err}</T> : null}
       <View style={{ marginTop: 16, gap: 10 }}>
         <Button title={busy ? 'Saving…' : editing ? 'Save changes' : 'Create tenant'} onPress={save} disabled={busy} />
-        {editing ? <Button title="Delete tenant permanently" kind="danger" onPress={remove} disabled={busy} /> : null}
+        {editing && t ? <View style={{ gap: 8 }}>
+          <T v="small">To delete this institution type its code <T style={{ fontFamily: fonts.semibold }}>{t.code}</T>. This cannot be undone.</T>
+          <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoComplete="off" placeholder={`Type ${t.code}`} placeholderTextColor={colors.faint} accessibilityLabel="Type the tenant code to confirm"
+            style={{ height: 44, borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 12, backgroundColor: '#FFF' }} />
+          <Button title="Delete tenant permanently" kind="danger" onPress={remove} disabled={busy || typed.trim().toUpperCase() !== String(t.code).toUpperCase()} />
+        </View> : null}
       </View>
     </Screen>
   );

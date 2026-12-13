@@ -139,8 +139,7 @@ export function AttendanceReportScreen() {
           {!s?.marks ? (
             <Card tint={colors.butter[0]} style={{ marginTop: 12, gap: 8 }}>
               <T v="h3">No attendance marked {p === 'today' ? 'today' : p === 'week' ? 'this week' : 'this month'} yet</T>
-              <T v="small">Teachers mark attendance from their app (Attendance). You can also mark it here.</T>
-              <Button title="Mark attendance" icon="checkbox-outline" onPress={() => router.push('/admin/attendance/mark' as any)} />
+              <T v="small">Teachers mark attendance from their app. Use the button at the top to mark it yourself.</T>
             </Card>
           ) : null}
           {p === 'today' && notMarked.length && s?.marks ? <T v="small" style={{ marginTop: 10, color: colors.red }}>Not marked yet today: {notMarked.map((b) => b.name).join(', ')}</T> : null}

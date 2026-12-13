@@ -16,6 +16,19 @@ use Illuminate\Validation\ValidationException;
 class CourseRequestController extends Controller
 {
     /** POST /admin/courses — an institution admin creates a course; it waits for approval. */
+    /** The institution takes back a course it submitted: allowed until it is published; the record is kept (soft delete). */
+    public function destroy(Request $request, Course $course)
+    {
+        $user = $request->user();
+        abort_unless($user->tenant_id && $course->tenant_id === $user->tenant_id, 404);
+        if ($course->status === 'published') {
+            throw ValidationException::withMessages(['course' => 'This course is already published. Ask Noon Learn to take it down.']);
+        }
+        $course->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function store(Request $request)
     {
         $user = $request->user();

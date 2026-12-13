@@ -117,7 +117,7 @@ export const ADMIN_MORE: MoreLink[] = [
   ['Bulk add', '/admin/bulk', 'cloud-upload-outline', colors.pink],
   ['Leave', '/admin/leave', 'calendar-outline', colors.sky],
   ['Profile', '/admin/profile', 'person-circle-outline', colors.lav],
-  ['Settings', '/admin/settings', 'settings-outline', colors.mint],
+  ['Settings', '/admin/settings?tab=system', 'settings-outline', colors.mint],
 ];
 export const SUPER_MORE: MoreLink[] = [
   ['Shop · orders', '/super/shop', 'storefront-outline', colors.butter],

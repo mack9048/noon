@@ -37,8 +37,10 @@ export function AppShell({ items }: { items: NavItem[] }) {
   const [sheetFor, setSheetFor] = React.useState<string | null>(null);
   React.useEffect(() => setSheetFor(null), [path]);
 
-  const isActive = (it: NavItem) =>
-    [it.href, ...(it.match ?? [])].some((p) => (/^\/[a-z]+$/.test(p) ? path === p : path === p || path.startsWith(p + '/'))); // a role's home (/student) matches only itself
+  // Only the most specific matching item is highlighted (so "Courses" never lights up together with "More").
+  const score = (it: NavItem) => Math.max(-1, ...[it.href, ...(it.match ?? [])].map((p) => (/^\/[a-z]+$/.test(p) ? (path === p ? p.length : -1) : path === p || path.startsWith(p + '/') ? p.length : -1)));
+  const best = Math.max(...items.map(score));
+  const isActive = (it: NavItem) => best >= 0 && score(it) === best;
 
   // Full-screen routes (chat thread on phones, live class everywhere) hide the navigation.
   const fullScreen = /\/live\/[^/]+$/.test(path) || (device === 'phone' && /\/chat\/[^/]+$/.test(path));

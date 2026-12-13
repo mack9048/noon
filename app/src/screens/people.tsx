@@ -4,16 +4,17 @@ import { Linking, Modal, Pressable, ScrollView, TextInput, View } from 'react-na
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Button, Empty, Loading, Row, Screen, T } from '@/components/ui';
+import { BackButton, Button, Empty, Loading, Row, Screen, T } from '@/components/ui';
 import { Select } from '@/components/kit2';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useLayout } from '@/lib/useLayout';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/money';
-import { say } from '@/lib/dialog';
+import { say, confirmBox } from '@/lib/dialog';
 import { EnrollmentsPanel } from './enrollments';
 import { colors, fonts } from '@/theme/tokens';
+import { showPhone as showPhoneFmt } from '@/lib/validate';
 
 const TEAL = '#0F766E';
 const INK = '#0F172A';
@@ -22,7 +23,7 @@ const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).filter(Boolean).
 const digits = (p?: string | null) => (p ?? '').replace(/\D/g, '');
 const wa = (phone: string, text: string) => Linking.openURL(`https://wa.me/${digits(phone)}?text=${encodeURIComponent(text)}`);
 const call = (phone: string) => Linking.openURL(`tel:+${digits(phone)}`);
-const showPhone = (p?: string | null) => (p ? `+${digits(p).replace(/^(\d{2,3})(\d+)$/, '$1 $2')}` : '—');
+const showPhone = (p?: string | null) => showPhoneFmt(p);
 
 type FeeStatus = 'paid' | 'due' | 'overdue' | 'none';
 type StudentRow = {
@@ -65,7 +66,7 @@ export function FeeCards({ total, paid, due, overdue, sub }: { total: number; pa
       {card('TOTAL FEE', money(total), 'wallet-outline', 'plain', sub?.[0])}
       {card('TOTAL PAID', money(paid), 'checkmark-circle-outline', 'paid', sub?.[1])}
       {card('TOTAL DUE', money(due), 'warning-outline', 'due', sub?.[2] ?? 'PENDING')}
-      {card('OVER DUE', money(overdue), 'warning-outline', 'over', sub?.[3] ?? 'OVERDUE')}
+      {card('OVERDUE', money(overdue), 'warning-outline', overdue > 0 ? 'over' : 'plain', sub?.[3] ?? 'OVERDUE')}
     </Row>
   );
 }
@@ -116,6 +117,7 @@ export function StudentsDirectoryScreen() {
   const wide = device !== 'phone';
   return (
     <Page>
+      <View style={{ marginBottom: 12, alignItems: 'flex-start' }}><BackButton to="/admin" /></View>
       <FeeCards total={t.total} paid={t.paid} due={t.due} overdue={t.over}
         sub={[`${list.length} students`, `${t.paidN} paid students`, `${t.dueN} PENDING`, `${t.overN} OVERDUE`]} />
       <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 22, flexWrap: 'wrap', gap: 10 }}>
@@ -385,31 +387,43 @@ export function StudentProfileScreen() {
 }
 
 /* ================= Staff profile ================= */
-type Staff = { id: number; name: string; phone: string | null; email: string | null; blocked: boolean; joined: string | null; students: number; live_classes: number; attendance_marked: number;
+type Staff = { id: number; employee_no?: string; name: string; phone: string | null; email: string | null; blocked: boolean; joined: string | null; students: number; live_classes: number; attendance_marked: number;
   classes: { id: number; name: string; students: number; class_teacher: boolean; subjects: string[] }[]; courses: { id: number; title: string; status: string }[] };
 
 export function StaffProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: t } = useApi<Staff>(`/admin/teachers/${id}`);
+  const { data: t, reload } = useApi<Staff>(`/admin/teachers/${id}`);
   const { device } = useLayout();
   const [tab, setTab] = useState<'profile' | 'classes' | 'courses'>('profile');
+  const toggleBlock = async () => {
+    if (!t) return;
+    try { await api.put(`/admin/teachers/${t.id}`, { blocked: !t.blocked }); say(t.blocked ? 'Teacher unblocked.' : 'Teacher blocked. They cannot sign in now.'); reload(); }
+    catch (e) { say(e instanceof ApiError ? e.message : 'Could not update the teacher.', 'error'); }
+  };
+  const removeTeacher = async () => {
+    if (!t || !(await confirmBox(`Remove ${t.name}? They will no longer be able to sign in. Their history is kept.`, { yes: 'Remove', danger: true }))) return;
+    try { await api.del(`/admin/teachers/${t.id}`); say('Teacher removed.'); router.replace('/admin/people' as any); }
+    catch (e) { say(e instanceof ApiError ? e.message : 'Could not remove the teacher.', 'error'); }
+  };
   if (!t) return <Page><Loading /></Page>;
   const joined = t.joined ? new Date(t.joined).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   return (
     <Page>
       <ProfileHeader label="STAFF PROFILE" name={t.name} sub={t.classes.map((c) => c.name).join(', ') || 'Teacher'}
-        chips={<><Chip text={`STF-${String(t.id).padStart(3, '0')}`} />{t.blocked ? <Chip text="Blocked" tone="red" /> : <Chip text="Active" tone="green" />}</>}
+        chips={<><Chip text={(t.employee_no ?? `STF-${String(t.id).padStart(3, '0')}`)} />{t.blocked ? <Chip text="Blocked" tone="red" /> : <Chip text="Active" tone="green" />}</>}
         actions={<>
           {t.phone ? <ToolBtn icon="logo-whatsapp" label="WhatsApp" onPress={() => wa(t.phone!, `Assalamu alaikum ${t.name},`)} /> : null}
           {t.phone ? <ToolBtn icon="call-outline" label="Call" onPress={() => call(t.phone!)} /> : null}
           <ToolBtn icon="key-outline" label="Password" primary onPress={() => router.push('/admin/people' as any)} />
+          <ToolBtn icon={t.blocked ? 'lock-open-outline' : 'ban-outline'} label={t.blocked ? 'Unblock' : 'Block'} onPress={toggleBlock} />
+          <ToolBtn icon="trash-outline" label="Remove" onPress={removeTeacher} />
         </>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'profile', label: 'Profile', icon: 'person-outline' }, { key: 'classes', label: 'Classes', icon: 'people-outline' }, { key: 'courses', label: 'Courses', icon: 'school-outline' }]} />
       {tab === 'profile' ? (
         <Row gap={16} style={{ flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 100 }}>
           <View style={{ flex: 3, minWidth: device === 'phone' ? '100%' : 360 }}>
             <InfoRows title="Personal Information" sub={`Contact and identity details for ${t.name}.`} rows={[
-              ['Employee ID', `STF-${String(t.id).padStart(3, '0')}`], ['Phone', showPhone(t.phone)], ['Email', t.email ?? '—'],
+              ['Employee ID', (t.employee_no ?? `STF-${String(t.id).padStart(3, '0')}`)], ['Phone', showPhone(t.phone)], ['Email', t.email ?? '—'],
               ['Students taught', String(t.students)], ['Live classes held', String(t.live_classes)], ['Attendance marked', `${t.attendance_marked} times`],
             ]} />
           </View>

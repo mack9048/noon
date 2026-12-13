@@ -100,9 +100,19 @@ export function Grid({ children, cols, gap = 10 }: { children: React.ReactNode; 
 }
 
 /** Page title. `back` is kept for older calls; the back button is drawn by Screen's top bar. */
-export function Header({ title, subtitle, right }: { title: string; subtitle?: string; back?: boolean; right?: React.ReactNode }) {
+export function BackButton({ to }: { to?: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace((to ?? '/') as any))}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF', borderWidth: 1.5, borderColor: colors.line }}>
+      <Ionicons name="chevron-back" size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
+export function Header({ title, subtitle, right, back, backTo }: { title: string; subtitle?: string; back?: boolean; backTo?: string; right?: React.ReactNode }) {
   return (
     <Row gap={12} style={{ minHeight: 56, marginBottom: 12 }}>
+      {back ? <BackButton to={backTo} /> : null}
       <View style={{ flex: 1 }}>
         {subtitle ? <T v="label">{subtitle.toUpperCase()}</T> : null}
         <T v="h1" auto>{title}</T>

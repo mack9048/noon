@@ -66,6 +66,13 @@ export function ManageCoursesScreen() {
                         <Ionicons name={c.mode === 'review' ? 'shield-checkmark-outline' : c.mode ? 'create-outline' : 'lock-closed-outline'} size={15} color={colors.muted} />
                         <T v="small">{c.mode === 'review' ? 'You edit · admin approves' : c.mode ? 'You can edit everything' : 'Not editable yet'}</T>
                       </Row>
+                      {M.role === 'admin' && c.owner !== 'noon' && c.status !== 'published' ? (
+                        <Button title={c.status === 'pending' ? 'Withdraw request' : 'Delete course'} kind="ghost" icon="trash-outline" style={{ height: 38, marginTop: 8 }}
+                          onPress={async () => {
+                            if (!(await confirmBox(c.status === 'pending' ? `Withdraw "${c.title}" from Noon Learn's review?` : `Delete "${c.title}"?`, { yes: c.status === 'pending' ? 'Withdraw' : 'Delete', danger: true }))) return;
+                            try { await api.del(`/admin/courses/${c.id}`); say('Done.'); reload(); } catch (e) { say(e instanceof ApiError ? e.message : 'Could not remove the course.', 'error'); }
+                          }} />
+                      ) : null}
                     </View>
                   </View>
                 </Pressable>

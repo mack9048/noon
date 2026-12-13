@@ -184,6 +184,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::middleware(['role:admin', 'tenant'])->prefix('admin')->group(function () {
         Route::put('/courses/{course}', [CourseController::class, 'adminToggle']);
         Route::post('/courses', [CourseRequestController::class, 'store']);
+        Route::delete('/courses/{course}', [CourseRequestController::class, 'destroy']);
         Route::post('/courses/{course}/logo', [CourseRequestController::class, 'logo']);
         Route::post('/courses/{course}/thumbnail', [CourseRequestController::class, 'thumbnail']);
         Route::get('/admissions', [AdmissionController::class, 'index']);

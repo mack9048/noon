@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Loading, Row, Screen, Segmented, T } from '@/components/ui';
 import { Input, Select, SettingRow, SettingsGroup } from '@/components/kit2';
 import { money } from '@/lib/money';
@@ -32,7 +32,8 @@ export function AdminSettingsScreen() {
   const { user, logout, refresh } = useAuth();
   const { data: inst, setData } = useApi<Institution>('/admin/institution');
   const [f, setF] = useState<Form | null>(null);
-  const [tab, setTab] = useState<'school' | 'system'>('school');
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'school' | 'system'>(tabParam === 'system' ? 'system' : 'school');
   const [busy, setBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

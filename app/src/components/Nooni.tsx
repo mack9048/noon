@@ -146,7 +146,8 @@ export function NooniButton() {
   const { device } = useLayout();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  if (/\/ai$/.test(path) || /\/play$/.test(path) && device === 'phone') return null;
+  // Hidden where it would cover the work: the AI page itself, game and course players, create/edit forms.
+  if (/\/ai$/.test(path) || /\/play(\/|$)/.test(path) || /\/games\/play\//.test(path) || /\/(new|edit)$/.test(path) || /\/(courses|games)\/[^/]+$/.test(path) && /^\/super|^\/admin/.test(path)) return null;
   const bottom = device === 'phone' ? Math.max(insets.bottom, 12) + 96 : 24;
   return (
     <>

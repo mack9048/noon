@@ -754,10 +754,10 @@ export function AdminProfileScreen() {
       chips={[{ text: user?.tenant_name ?? 'My institution', tint: colors.lav }, ...(user?.tenant_code ? [{ text: `Code ${user.tenant_code}`, tint: colors.sky }] : []), { text: 'Admissions · Live classes', tint: colors.mint }]}
       rows={profileRows(user)}
       tiles={[
-        { label: 'Institution info', icon: 'business-outline', tint: colors.lav, href: '/admin/settings' },
+        { label: 'Institution info', icon: 'business-outline', tint: colors.lav, href: '/admin/settings?tab=school' },
         { label: 'Batches', icon: 'people-outline', tint: colors.sky, href: '/admin/batches' },
         { label: 'Subscription', icon: 'card-outline', tint: colors.butter, note: 'Coming soon: your Institution Pro plan and invoices show here.' },
-        { label: 'Settings', icon: 'settings-outline', tint: colors.mint, href: '/admin/settings' },
+        { label: 'Settings', icon: 'settings-outline', tint: colors.mint, href: '/admin/settings?tab=system' },
       ]} settingsHref="/admin/settings" />
   );
 }

@@ -251,7 +251,6 @@ function CourseIntro({ c, onJoin }: { c: CourseDetail; onJoin: () => Promise<voi
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
   const g = bannerFor(c);
-  const learn = [`Key ideas of ${c.category} in simple order`, 'Short lessons with video, audio and notes', 'A quiz after every few lessons', 'Listen offline with audio notes'];
   const items = all ? c.items : c.items.slice(0, 5);
   const join = async () => { setBusy(true); try { await onJoin(); } finally { setBusy(false); } };
   return (
@@ -278,18 +277,14 @@ function CourseIntro({ c, onJoin }: { c: CourseDetail; onJoin: () => Promise<voi
       <View style={{ marginHorizontal: -20, marginTop: -28, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 20 }}>
         <T v="h1">{c.title}</T>
         <T v="small">{c.madrasa_label ?? c.category} · {c.level} · with {c.teacher_name ?? 'Noon Learn teachers'}</T>
-        <T v="small" style={{ marginTop: 4 }}><T style={{ color: '#D9A21A', fontFamily: fonts.semibold }}>★ 4.8</T> · Malayalam & English</T>
-        <Row gap={8} style={{ marginTop: 12 }}>
-          {(c.format === 'live' ? [['Live', 'Classes', colors.pink], [String(c.live?.upcoming.length ? c.live.slots.reduce((n, s) => n + s.days.length, 0) : 0), 'A week', colors.lav], [c.live?.slots[0] ? `${c.live.slots[0].duration_min}m` : '—', 'Each class', colors.butter]] : [[String(c.lessons_count), 'Lessons', colors.pink], [`${Math.max(1, Math.round(c.lessons_count / 5))} h`, 'Total', colors.lav], ['✓', 'Certificate', colors.butter]]).map(([v, l, t]) => (
+                <Row gap={8} style={{ marginTop: 12 }}>
+          {(c.format === 'live' ? [['Live', 'Classes', colors.pink], [String(c.live?.upcoming.length ? c.live.slots.reduce((n, s) => n + s.days.length, 0) : 0), 'A week', colors.lav], [c.live?.slots[0] ? `${c.live.slots[0].duration_min}m` : '—', 'Each class', colors.butter]] : [[String(c.lessons_count), 'Lessons', colors.pink], [String(c.items_count ?? c.items?.length ?? 0), 'Items', colors.lav]]).map(([v, l, t]) => (
             <View key={l as string} style={{ flex: 1, borderRadius: 18, backgroundColor: (t as readonly string[])[0], paddingVertical: 10, alignItems: 'center' }}>
               <T style={{ fontFamily: fonts.semibold, fontSize: 20, color: (t as readonly string[])[1] }}>{v as string}</T><T v="small" style={{ color: (t as readonly string[])[1] }}>{l as string}</T>
             </View>
           ))}
         </Row>
-        <Card style={{ marginTop: 12, gap: 8 }}>
-          <T v="h3">What you'll learn</T>
-          {learn.map((l) => <Row key={l} gap={8}><Ionicons name="checkmark-circle" size={18} color={colors.green} /><T style={{ flex: 1, fontSize: 14 }}>{l}</T></Row>)}
-        </Card>
+        {c.description ? <Card style={{ marginTop: 12, gap: 8 }}><T v="h3">About this course</T><T style={{ fontSize: 14 }}>{c.description}</T></Card> : null}
         {c.format === 'live' && c.live ? <LiveTimetableView live={c.live} /> : null}
         {c.format === 'live' ? null : <Row style={{ justifyContent: 'space-between', marginTop: 16, marginBottom: 8 }}><T v="h2">Lessons</T><T v="small">{c.lessons?.length ? `${c.lessons.length} lessons` : `${c.items.length} items`}</T></Row>}
         {c.format === 'live' ? null : c.lessons?.length ? <LessonList c={c} locked /> : (

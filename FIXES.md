@@ -14,3 +14,15 @@
 - BUG-24: Login placeholder mentions admission no.
 
 Not yet done / unverified: see final report.
+- BUG-07: Ask Nooni button hidden on game/course players and create/edit forms.
+- BUG-08: Back buttons added (Students directory, Tenant detail); `Header back` now works. Login logo already links home.
+- BUG-09: "OVERDUE" label; neutral card when zero.
+- BUG-10: Duplicate "Mark attendance" button removed from the empty attendance card.
+- BUG-11: Sidebar highlights only the most specific matching item.
+- BUG-14: Admin can withdraw/delete their own unpublished course (soft delete; published courses refused).
+- BUG-19: Phone numbers display as "+91 97464 87506".
+- BUG-21: Institution info → Settings (school tab), Settings → System tab.
+- BUG-01/02/03/04: Tenant form has autocomplete off / new-password and client name validation.
+- BUG-40: Course detail no longer shows hardcoded rating / hours / certificate / learning points; shows real description and item count.
+- BUG-26: Guest rows show phone, age and join date; bulk removal available.
+- Tests: tests/Feature/BugReportDay1Test.php.

@@ -80,6 +80,7 @@ export interface CourseLessonRow {
   locked?: boolean;
 }
 export interface CourseDetail extends Course {
+  description?: string | null; items_count?: number;
   items: CourseItem[]; lessons?: CourseLessonRow[]; subjects?: { id: number; title: string; thumbnail_url?: string | null }[]; live?: LiveInfo;
   access?: { paid: boolean; trial_over: boolean; trial_lessons?: number; trial_days?: number; trial_ends_at?: string | null };
 }
