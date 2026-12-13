@@ -160,8 +160,8 @@ export function LiveClassList({ course }: { course: BCourse }) {
   const [nt, setNt] = useState('');
   // Date and time are required; several classes at once are set weekly from the first date.
   const addClasses = (n: number) => {
-    if (!nd || !nt) return say('Pick the date and time of the first class.');
-    run(() => api.post<LiveClassRow[]>(`${M.api}/courses/${course.id}/live-classes`, { starts_at: new Date(`${nd}T${nt}`).toISOString(), ...(n > 1 ? { count: n } : {}) }));
+    if (nd && !nt) return say('Add the time too, or clear the date.');
+    run(() => api.post<LiveClassRow[]>(`${M.api}/courses/${course.id}/live-classes`, { ...(nd ? { starts_at: new Date(`${nd}T${nt}`).toISOString() } : {}), ...(n > 1 ? { count: n } : {}) }));
   };
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<number | null>(null);
@@ -174,9 +174,9 @@ export function LiveClassList({ course }: { course: BCourse }) {
   const scheduled = list.filter((c) => c.starts_at).length;
   return (
     <Panel title="Live classes" right={<T v="small">{list.length} classes · {scheduled} dated</T>} style={{ marginBottom: 100 }}>
-      <T v="small">Every live class needs a date and time. Adding several at once sets them one week apart; change any of them afterwards. Students see the list; a class opens 15 minutes before its time.</T>
+      <T v="small">Make the classes first and give each a date and time when you are ready. If you give a date now, several classes are set one week apart. Students see the list; a class opens 15 minutes before its time.</T>
       <Row gap={8} style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <View style={{ minWidth: 150 }}><DateInput label="Date of the first class" value={nd} onChange={setNd} /></View>
+        <View style={{ minWidth: 150 }}><DateInput label="Date of the first class (optional)" value={nd} onChange={setNd} /></View>
         <View style={{ minWidth: 120 }}><DateInput label="Time" mode="time" value={nt} onChange={setNt} /></View>
         <Button title="Add a class" icon="add" loading={busy} onPress={() => addClasses(1)} />
         <View style={{ width: 90 }}><Input label="How many" value={count} onChangeText={(v) => setCount(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" /></View>
@@ -216,20 +216,21 @@ function ClassForm({ c, onSave }: { c: LiveClassRow; onSave: (v: Record<string, 
   const [time, setTime] = useState(d ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : '');
   const [mins, setMins] = useState(String(c.duration_min));
   const save = () => {
-    if (!date || !time) return say('A live class needs a date and a time.');
-    onSave({ title: title.trim() || c.title, notes: notes.trim() || null, duration_min: Math.max(10, Number(mins) || 45), starts_at: new Date(`${date}T${time}`).toISOString() });
+    if (date && !time) return say('Add the time too, or clear the date.');
+    onSave({ title: title.trim() || c.title, notes: notes.trim() || null, duration_min: Math.max(10, Number(mins) || 45), starts_at: date ? new Date(`${date}T${time}`).toISOString() : null });
   };
   return (
     <View style={{ gap: 8, backgroundColor: '#F8F6FF', borderRadius: 14, padding: 10 }}>
       <Input label="Title" value={title} onChangeText={setTitle} />
       <Input label="Notes for students (optional)" value={notes} onChangeText={setNotes} placeholder="What to bring, what we learn" />
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        <View style={{ flex: 1, minWidth: 150 }}><DateInput label="Date" value={date} onChange={setDate} /></View>
+        <View style={{ flex: 1, minWidth: 150 }}><DateInput label="Date (optional)" value={date} onChange={setDate} /></View>
         <View style={{ flex: 1, minWidth: 120 }}><DateInput label="Time" mode="time" value={time} onChange={setTime} /></View>
         <View style={{ width: 110 }}><Input label="Minutes" value={mins} onChangeText={(v) => setMins(v.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" /></View>
       </Row>
       <Row gap={8}>
         <Button title="Save" icon="checkmark" onPress={save} />
+        {date ? <Button title="Clear date" kind="ghost" onPress={() => { setDate(''); setTime(''); }} /> : null}
       </Row>
     </View>
   );

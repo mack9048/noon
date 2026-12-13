@@ -59,7 +59,7 @@ class ManageCourseController extends Controller
     public function storeLiveClasses(Request $request, Course $course)
     {
         $data = $request->validate(['title' => ['nullable', 'string', 'max:140'], 'count' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'starts_at' => ['required', 'date'], 'duration_min' => ['nullable', 'integer', 'min:10', 'max:300']]);
+            'starts_at' => ['nullable', 'date'], 'duration_min' => ['nullable', 'integer', 'min:10', 'max:300']]);
         $n = $data['count'] ?? 1;
         $pos = (int) $course->liveClasses()->max('position');
         $base = trim($data['title'] ?? '') ?: 'Class';
@@ -67,8 +67,8 @@ class ManageCourseController extends Controller
             for ($i = 1; $i <= $n; $i++) {
                 $course->liveClasses()->create([
                     'position' => $pos + $i, 'title' => $n > 1 || ! isset($data['title']) ? $base.' '.($pos + $i) : $base,
-                    // Every live class needs a date and time; several at once go weekly from the first date.
-                    'starts_at' => Carbon::parse($data['starts_at'])->setTimezone(config('app.timezone'))->addWeeks($i - 1), 'duration_min' => $data['duration_min'] ?? 45,
+                    // A date is optional here (classes can be made first and dated later); with one, several at once go weekly.
+                    'starts_at' => ! empty($data['starts_at']) ? Carbon::parse($data['starts_at'])->setTimezone(config('app.timezone'))->addWeeks($i - 1) : null, 'duration_min' => $data['duration_min'] ?? 45,
                 ]);
             }
         });
@@ -80,7 +80,7 @@ class ManageCourseController extends Controller
     public function updateLiveClass(Request $request, CourseLiveClass $class)
     {
         $data = $request->validate(['title' => ['sometimes', 'string', 'max:160'], 'notes' => ['nullable', 'string', 'max:500'],
-            'starts_at' => ['sometimes', 'required', 'date'], 'duration_min' => ['sometimes', 'integer', 'min:10', 'max:300']]);
+            'starts_at' => ['nullable', 'date'], 'duration_min' => ['sometimes', 'integer', 'min:10', 'max:300']]);
         if (! empty($data['starts_at'])) {
             $data['starts_at'] = Carbon::parse($data['starts_at'])->setTimezone(config('app.timezone'));
         }

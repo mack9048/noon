@@ -78,12 +78,10 @@ class CourseManagementTest extends TestCase
         $s = User::create(['name' => 'S', 'email' => 's@x.test', 'password' => 'secret123', 'role' => 'guest']);
         $c = $this->actingAs($boss)->postJson('/api/super/courses', ['title' => 'Quran Live', 'category' => 'Quran', 'format' => 'live', 'status' => 'published', 'audience' => 'all', 'is_free' => true, 'meet_url' => 'https://meet.google.com/abc-defg-hij'])->json();
 
-        // A date and time are required; ten classes go weekly from the first.
-        $this->actingAs($boss)->postJson("/api/super/manage/courses/{$c['id']}/live-classes", ['count' => 10])->assertUnprocessable();
-        $list = $this->actingAs($boss)->postJson("/api/super/manage/courses/{$c['id']}/live-classes", ['count' => 10, 'starts_at' => '2026-11-30T18:10:00+05:30'])->assertOk()->assertJsonCount(10)->json();
+        // Ten classes, no dates needed when they are made in the course's Live classes tab.
+        $list = $this->actingAs($boss)->postJson("/api/super/manage/courses/{$c['id']}/live-classes", ['count' => 10])->assertOk()->assertJsonCount(10)->json();
         $this->assertSame('Class 1', $list[0]['title']);
-        $this->assertSame('upcoming', $list[0]['state']);
-        $this->actingAs($boss)->putJson("/api/super/manage/course-live-classes/{$list[0]['id']}", ['starts_at' => null])->assertUnprocessable();
+        $this->assertSame('unscheduled', $list[0]['state']);
         $this->actingAs($boss)->getJson("/api/courses/{$c['id']}")->assertJsonPath('live_summary', '10 live classes');
 
         // Date one later; students can join from 15 minutes before.
