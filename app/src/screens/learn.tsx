@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ChoiceChips } from '@/components/kit2';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { LiveLessonList } from './lessonOverview';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -42,7 +43,10 @@ const bannerFor = (c: Course): [string, string] => BANNER[c.category] ?? [deep(c
 export function CoursesScreen() {
   const base = useBase();
   const list = useApi<Course[]>('/courses');
-  const courses = [...(list.data ?? [])].sort((a, b) => Number(!!b.enrolled) - Number(!!a.enrolled));
+  const [cat, setCat] = useState('all');
+  const all = [...(list.data ?? [])].sort((a, b) => Number(!!b.enrolled) - Number(!!a.enrolled));
+  const cats = Array.from(new Set(all.map((c) => c.category).filter(Boolean))).sort();
+  const courses = cat === 'all' ? all : all.filter((c) => c.category === cat);
   const live = courses.find((c) => c.enrolled && c.next_live_at);
   return (
     <Screen>
@@ -69,10 +73,11 @@ export function CoursesScreen() {
           <View style={{ backgroundColor: '#FFF', borderRadius: 16, height: 32, paddingHorizontal: 14, justifyContent: 'center' }}><T style={{ color: '#14945A', fontFamily: fonts.semibold }}>Open</T></View>
         </LinearGradient>
       </Pressable>
-      <T v="h2" style={{ marginTop: 16, marginBottom: 10 }}>All courses · {courses.length + 1}</T>
+      {cats.length > 1 ? <View style={{ marginTop: 12 }}><ChoiceChips value={cat} onChange={setCat} options={[{ key: 'all', label: `All · ${all.length}` }, ...cats.map((k) => ({ key: k, label: k }))]} /></View> : null}
+      <T v="h2" style={{ marginTop: 16, marginBottom: 10 }}>{cat === 'all' ? 'All courses' : cat} · {courses.length + (cat === 'all' ? 1 : 0)}</T>
       {list.loading ? <Loading /> : list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> : (
         <Grid cols={{ phone: 1, tablet: 2, desktop: 3 }} gap={12}>
-          <MadrasaSupportCard />
+          {cat === 'all' ? <MadrasaSupportCard /> : null}
           {courses.map((c) => <CourseCard key={c.id} c={c} />)}
         </Grid>
       )}
