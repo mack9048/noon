@@ -203,12 +203,18 @@ export function trialText(c: Pick<Course, 'is_free' | 'format' | 'trial_lessons'
   return 'Paid course';
 }
 
+/** A student in a class just sees "Class 3" and the lessons: no board, syllabus or medium text. */
+const studentView = (c: Pick<Course, 'title' | 'class_id' | 'madrasa_label'>, role?: string) =>
+  role === 'student' && c.class_id && c.madrasa_label ? { title: c.title.split(' - ')[0].trim(), label: null as string | null } : { title: c.title, label: c.madrasa_label ?? null };
+
 export function CourseCard({ c }: { c: Course }) {
+  const { user: me } = useAuth();
+  const sv = studentView(c, me?.role);
   const base = useBase();
     const g = bannerFor(c);
     const tag = c.next_live_at ? `LIVE ${c.next_live_at.toUpperCase()}` : c.enrolled && c.progress != null ? `${Math.round((c.progress / 100) * c.lessons_count)} OF ${c.lessons_count} DONE` : c.is_free ? 'FREE' : 'NEW';
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={c.title} onPress={() => router.push(`${base}/courses/${c.id}` as any)}
+      <Pressable accessibilityRole="button" accessibilityLabel={sv.title} onPress={() => router.push(`${base}/courses/${c.id}` as any)}
         style={{ borderRadius: 26, backgroundColor: '#FFF', overflow: 'hidden' }}>
         <LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: c.thumbnail_url ? 140 : 96, padding: 14 }}>
           {c.thumbnail_url ? <Image source={{ uri: c.thumbnail_url }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} resizeMode="cover" accessibilityLabel={c.title} /> : <>
@@ -218,8 +224,8 @@ export function CourseCard({ c }: { c: Course }) {
           <View style={{ alignSelf: 'flex-start', backgroundColor: '#FFF', borderRadius: 11, paddingHorizontal: 8, height: 22, justifyContent: 'center' }}><T style={{ fontSize: 10, fontFamily: fonts.semibold, color: g[0] }}>{c.next_live_at ? '● ' : ''}{tag}</T></View>
         </LinearGradient>
         <View style={{ padding: 14, gap: 6 }}>
-          <T v="h3">{c.title}</T>
-          <T v="small">{c.madrasa_label ?? c.teacher_name ?? c.category} · {c.format === 'live' ? `Live · ${c.live_summary ?? 'timetable soon'}` : `${c.lessons_count} lessons`}</T>
+          <T v="h3">{sv.title}</T>
+          <T v="small">{sv.label ?? c.teacher_name ?? c.category} · {c.format === 'live' ? `Live · ${c.live_summary ?? 'timetable soon'}` : `${c.lessons_count} lessons`}</T>
           {c.enrolled && c.progress != null ? <Progress value={c.progress} /> : null}
           <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
             <T v="small">{c.enrolled ? `Level · ${c.level}` : trialText(c)}</T>
@@ -234,7 +240,7 @@ export function CourseCard({ c }: { c: Course }) {
 export function MadrasaSupportCard() {
   const base = useBase();
   const { user } = useAuth();
-  const mine = user?.board_name || user?.class_label ? [user.board_name, user.class_label ? `Class ${user.class_label}` : null].filter(Boolean).join(' · ') : 'AP · EK · Samastha · General';
+  const mine = user?.board_name || user?.class_label ? [user.role === 'student' ? null : user.board_name, user.class_label ? `Class ${user.class_label}` : null].filter(Boolean).join(' · ') : 'AP · EK · Samastha · General';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Madrasa Support" onPress={() => router.push(`${base}/support` as any)} style={{ borderRadius: 26, backgroundColor: '#FFF', overflow: 'hidden' }}>
       <LinearGradient colors={gradients.support as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 96, padding: 14 }}>
@@ -257,6 +263,8 @@ export function MadrasaSupportCard() {
 /** Course page before joining: what you'll learn, lessons with previews, teacher, price and Join. */
 function CourseIntro({ c, onJoin }: { c: CourseDetail; onJoin: () => Promise<void> }) {
   const base = useBase();
+  const { user } = useAuth();
+  const sv = studentView(c, user?.role);
   const { isPhone } = useLayout();
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
@@ -285,8 +293,8 @@ function CourseIntro({ c, onJoin }: { c: CourseDetail; onJoin: () => Promise<voi
         {c.thumbnail_url ? null : <T style={{ position: 'absolute', right: 30, bottom: 30, fontFamily: fonts.arabic, fontSize: 110, color: 'rgba(255,255,255,0.9)' }}>{COURSE_GLYPH[c.category] ?? c.title[0]}</T>}
       </LinearGradient>
       <View style={{ marginHorizontal: -20, marginTop: -28, backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 20 }}>
-        <T v="h1">{c.title}</T>
-        <T v="small">{c.madrasa_label ?? c.category} · {c.level} · with {c.teacher_name ?? 'Noon Learn teachers'}</T>
+        <T v="h1">{sv.title}</T>
+        <T v="small">{sv.label ?? c.category} · {c.level} · with {c.teacher_name ?? 'Noon Learn teachers'}</T>
                 <Row gap={8} style={{ marginTop: 12 }}>
           {(c.format === 'live' ? [['Live', 'Classes', colors.pink], [String(c.live?.upcoming.length ? c.live.slots.reduce((n, s) => n + s.days.length, 0) : 0), 'A week', colors.lav], [c.live?.slots[0] ? `${c.live.slots[0].duration_min}m` : '—', 'Each class', colors.butter]] : [[String(c.lessons_count), 'Lessons', colors.pink], [String(c.items_count ?? c.items?.length ?? 0), 'Items', colors.lav]]).map(([v, l, t]) => (
             <View key={l as string} style={{ flex: 1, borderRadius: 18, backgroundColor: (t as readonly string[])[0], paddingVertical: 10, alignItems: 'center' }}>
@@ -332,6 +340,7 @@ function SmallBtn({ title, onPress }: { title: string; onPress: () => void }) {
 
 export function CourseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
   const base = useBase();
   const course = useApi<CourseDetail>(`/courses/${id}`);
   const [filter, setFilter] = useState<'all' | ContentKind>('all');

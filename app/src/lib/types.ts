@@ -57,7 +57,7 @@ export interface Course {
   /** Free trial: first N lessons (recorded) or N days (live). */
   trial_lessons?: number; trial_days?: number;
   /** Madrasa Support courses: e.g. "SKSVB (AP) · General Madrasa Syllabus · Class 5". */
-  madrasa_label?: string | null;
+  madrasa_label?: string | null; class_id?: number | null;
 }
 export interface LiveClass { starts_at: string; ends_at: string; title?: string | null; state: 'live' | 'upcoming' }
 export interface LiveInfo {

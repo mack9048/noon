@@ -51,3 +51,4 @@ Not yet done / unverified: see final report.
 - Class-based access: students only see/open courses for their own class, board and syllabus (Course::visibleTo, enforced on list, detail, enroll, files); admins/teachers/super unchanged.
 - Courses: students can filter by category (chips).
 - Delete my account: POST /me/delete (password confirm; not super / last admin), screen /account/delete, linked from every role's settings (App Store rule 5.1.1(v)).
+- Students inside a class see only 'Class N' and their lessons: board / syllabus / medium text hidden on course cards and course page (Safwan).
