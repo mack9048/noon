@@ -15,6 +15,7 @@ import { useBase } from '@/lib/useBase';
 import { AGE_GROUPS, AUDIENCE_LABEL, fileSize, MODE_LABEL, saveGame, type GameAudience, type GameMode, type HtmlGame, type Picked } from '@/lib/games';
 import { colors, fonts } from '@/theme/tokens';
 import { ImageHint } from '@/components/ImageHint';
+import { shareGame } from '@/lib/shareGame';
 
 const say = (m: string) => (Platform.OS === 'web' ? (globalThis as any).alert?.(m) : null);
 const GRADS: [string, string][] = [['#8A6CFF', '#5B43E0'], ['#3DD9A8', '#12A6A0'], ['#FF9A3D', '#FF5E7E'], ['#4C8DF6', '#1F5FE0'], ['#FF9EC7', '#E0368C']];
@@ -269,6 +270,7 @@ export function GamePlayScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={22} color="#FFF" /></Pressable>
         <T numberOfLines={1} style={{ flex: 1, color: '#FFF', fontFamily: fonts.semibold, fontSize: 17 }}>{data?.game.title ?? 'Game'}</T>
         {data?.game ? <Tag text={MODE_LABEL[data.game.mode]} tone={data.game.mode === 'group' ? 'sky' : 'lav'} /> : null}
+        {data?.game ? <Pressable accessibilityRole="button" accessibilityLabel="Share this game" onPress={() => shareGame(data.game)} style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#25D366', flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="logo-whatsapp" size={18} color="#FFF" /><T style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 13 }}>Share</T></Pressable> : null}
         {Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={full} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="expand" size={20} color="#FFF" /></Pressable> : null}
       </Row>
       {error ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}><T style={{ color: '#FFF', textAlign: 'center' }}>This game is not available right now.</T></View>
@@ -316,6 +318,10 @@ export function UploadedGames({ tint = '#1B3A8C' }: { tint?: string }) {
                 <Ionicons name={g.mode === 'group' ? 'people' : 'person'} size={10} color="#FFF" /><T style={{ color: '#FFF', fontSize: 10, fontFamily: fonts.semibold }}>{MODE_LABEL[g.mode]}</T>
               </View>
             </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Share ${g.title}`} onPress={() => shareGame(g)} hitSlop={8}
+              style={{ position: 'absolute', right: 12, top: 12, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="share-social" size={16} color="#128C7E" />
+            </Pressable>
             <T numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 14, paddingHorizontal: 2 }}>{g.title}</T>
             {g.age_group ? <T v="small" style={{ fontSize: 11, paddingHorizontal: 2, marginTop: -4 }}>Age {g.age_group}</T> : null}
           </Pressable>

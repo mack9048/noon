@@ -37,3 +37,13 @@ Not yet done / unverified: see final report.
 - Data cleanup script for the test data was NOT written or run (needs your approval first).
 - Cleanup: `php artisan noon:cleanup-test-data` (dry run by default; --apply soft-deletes junk-named users, the rejected 'Arabic for Beginners' course, switches off test tenant 8XNJQ6; --guests also removes guests).
 - PDF viewer: PDF.js inline viewer (zoom, page navigation, full screen, download) replaces the blank iframe; course-level free trial lessons now open without per-lesson Free Preview (player + file endpoint).
+
+## Safwan's requests (Dec 13)
+- Workbook PDFs: PDF.js inline viewer (zoom, page nav, full screen, download).
+- Free trial: lessons inside the course's trial count open without per-lesson Free Preview (player and file endpoint).
+- Admin: remove a student (soft delete), student/teacher photo upload, add/remove extra admins (Settings → System).
+- Study tools: new "Activities" type for HTML tools (Writing Board, Scoreboard, Pick Wheel); stored privately, opened from a signed sandboxed link.
+- Nooni button can be dragged; position remembered per device.
+- Games: Share button (WhatsApp / system share); link noonlearn.com/g/<id> opens the game and signs people in as a guest.
+- Live classes: date and time are now required (bulk "add N classes" goes weekly from the first date).
+- Course player: lesson list narrower with a "Focus" toggle so the lesson takes the screen.

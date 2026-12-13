@@ -50,6 +50,8 @@ export function CoursePlayerScreen() {
   const { user } = useAuth();
   const { width } = useLayout();
   const wide = width >= 1000;
+  // The lesson list is a helper, not the star: narrow, and it can be hidden so the lesson fills the screen.
+  const [listOpen, setListOpen] = useState(true);
   const course = useApi<CourseDetail>(`/courses/${id}`);
   // Items finished in this visit: shown at once, before the course reloads.
   const [doneNow, setDoneNow] = useState<Set<number>>(new Set());
@@ -188,9 +190,17 @@ export function CoursePlayerScreen() {
 
   const content = lesson ? (
     <View style={{ gap: 16, width: '100%', maxWidth: 1200, alignSelf: 'center' }}>
-      <Pressable accessibilityRole="link" onPress={() => router.replace(coursePage as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}>
-        <Ionicons name="arrow-back" size={16} color={colors.violet} /><T style={{ color: colors.violet, fontFamily: fonts.semibold }}>Back to course</T>
-      </Pressable>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Pressable accessibilityRole="link" onPress={() => router.replace(coursePage as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 }}>
+          <Ionicons name="arrow-back" size={16} color={colors.violet} /><T style={{ color: colors.violet, fontFamily: fonts.semibold }}>Back to course</T>
+        </Pressable>
+        {wide ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={listOpen ? 'Hide the lesson list' : 'Show the lesson list'} onPress={() => setListOpen(!listOpen)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#FFF', borderWidth: 1, borderColor: colors.line }}>
+            <Ionicons name={listOpen ? 'contract-outline' : 'list-outline'} size={16} color={colors.muted} /><T style={{ fontSize: 13, color: colors.muted, fontFamily: fonts.medium }}>{listOpen ? 'Focus' : 'Lessons'}</T>
+          </Pressable>
+        ) : null}
+      </Row>
       {waitTest ? (
         <View style={{ borderRadius: 20, backgroundColor: '#211A4D', padding: 24, gap: 12, alignItems: 'flex-start' }}>
           <Ionicons name="lock-closed" size={36} color="#FFD84D" />
@@ -274,7 +284,7 @@ export function CoursePlayerScreen() {
       <ContentViewerHost />
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
-          <ScrollView style={{ width: 270, flexGrow: 0, backgroundColor: '#FBFAFE', borderRightWidth: 1, borderRightColor: colors.line }}>{sidebar}</ScrollView>
+          {listOpen ? <ScrollView style={{ width: 230, flexGrow: 0, backgroundColor: '#FBFAFE', borderRightWidth: 1, borderRightColor: colors.line, opacity: 0.94 }}>{sidebar}</ScrollView> : null}
           <ScrollView ref={main} style={{ flex: 1 }} contentContainerStyle={{ padding: 24, paddingBottom: 60 }}>{content}</ScrollView>
         </View>
       ) : (
