@@ -35,6 +35,7 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
   const [busy, setBusy] = useState(true);
   const [full, setFull] = useState(false);
   const [width, setWidth] = useState(600);
+  const [height, setHeight] = useState(800);
 
   // Fetch the file (through the API for uploaded PDFs, so the sign-in is sent) and open it.
   useEffect(() => {
@@ -59,7 +60,7 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
   // Follow the size of the box (and full screen).
   useEffect(() => {
     const n = box.current; if (!n || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setWidth(Math.max(240, (scroller.current?.clientWidth ?? n.clientWidth) - 24)));
+    const ro = new ResizeObserver(() => { setWidth(Math.max(240, (scroller.current?.clientWidth ?? n.clientWidth) - 24)); setHeight(Math.max(240, (scroller.current?.clientHeight ?? n.clientHeight) - 24)); });
     ro.observe(n); return () => ro.disconnect();
   }, []);
   useEffect(() => {
@@ -74,7 +75,8 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
     (async () => {
       const p = await doc.getPage(page);
       const base = p.getViewport({ scale: 1 });
-      const scale = (width / base.width) * zoom;
+      // zoom 100% = the whole page fits the box (width and height), so nothing is cut off at first
+      const scale = Math.min(width / base.width, height / base.height) * zoom;
       const vp = p.getViewport({ scale });
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const c = canvas.current!; const ctx = c.getContext('2d')!;
@@ -85,7 +87,7 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
       if (!dead) scroller.current?.scrollTo({ top: 0 });
     })();
     return () => { dead = true; try { task?.cancel(); } catch { /* ignore */ } };
-  }, [doc, page, zoom, width]);
+  }, [doc, page, zoom, width, height]);
 
   const pages = doc?.numPages ?? 0;
   const go = useCallback((n: number) => setPage((p) => Math.min(Math.max(1, n), pages || 1)), [pages]);
@@ -113,7 +115,7 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
       btn('Zoom out', '−', () => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2))), zoom <= 0.5),
       el('span', { style: { color: '#FFF', fontSize: 13, minWidth: 46, textAlign: 'center' } }, `${Math.round(zoom * 100)}%`),
       btn('Zoom in', '+', () => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2))), zoom >= 3),
-      btn('Fit to width', 'Fit', () => setZoom(1)),
+      btn('Fit whole page', 'Fit', () => setZoom(1)),
       el('span', { style: { flex: 1 } }),
       btn(full ? 'Exit full screen' : 'Full screen', full ? 'Exit' : 'Full screen', fullscreen),
       download ? btn('Download', 'Download', save, !bytes) : null),
