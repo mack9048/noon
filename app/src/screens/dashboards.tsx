@@ -285,7 +285,7 @@ export function TeacherDashboard() {
         <View style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <ActionTile icon="create-outline" title="New assessment" sub="Quick test or exam" tint={['#EDE9FE', '#DDD6FE']} ink="#5B21B6" onPress={go('/teacher/assess')} />
-            <ActionTile icon="clipboard-outline" title="Review work" sub="Marks and feedback" tint={['#FFE4E6', '#FECDD3']} ink="#9F1239" onPress={go('/teacher/review')} />
+            <ActionTile icon="clipboard-outline" title="Review work" sub="Students' submitted work" tint={['#FFE4E6', '#FECDD3']} ink="#9F1239" onPress={go('/teacher/review')} />
           </View>
           <TodoNotes />
         </View>

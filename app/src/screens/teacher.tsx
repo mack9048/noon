@@ -49,7 +49,7 @@ export function TeacherHomeScreen() {
       <Section title="Quick actions" />
       <Grid cols={{ phone: 2, tablet: 4, desktop: 4 }} gap={10}>
         <Tile label="Mark attendance" icon="calendar-outline" tint={pastel.mint} href="/teacher/attendance" />
-        <Tile label="Review work" sub="8 waiting" icon="clipboard-outline" tint={pastel.lav} href="/teacher/review" />
+        <Tile label="Review work" icon="clipboard-outline" tint={pastel.lav} href="/teacher/review" />
         <Tile label="Upload material" icon="cloud-upload-outline" tint={pastel.sky} href="/teacher/course/1" />
         <Tile label="New assessment" icon="create-outline" tint={pastel.pink} href="/teacher/assess" />
       </Grid>

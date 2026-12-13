@@ -52,3 +52,4 @@ Not yet done / unverified: see final report.
 - Courses: students can filter by category (chips).
 - Delete my account: POST /me/delete (password confirm; not super / last admin), screen /account/delete, linked from every role's settings (App Store rule 5.1.1(v)).
 - Students inside a class see only 'Class N' and their lessons: board / syllabus / medium text hidden on course cards and course page (Safwan).
+- Teacher 'Review work' no longer shows made-up students/scores: it opens Course management (real Student Work list).
