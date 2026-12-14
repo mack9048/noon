@@ -6,17 +6,24 @@ import { storage } from '@/lib/storage';
 
 const el = React.createElement;
 let loader: Promise<any> | null = null;
+// The same PDF.js build as /pdfjs, from cdnjs first (the copy in /pdfjs does not reach the live site), then our own copy.
+const SOURCES = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174', '/pdfjs'];
+function loadFrom(base: string): Promise<any> {
+  const w = window as any;
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `${base}/pdf.min.js`;
+    s.onload = () => { if (!w.pdfjsLib) { reject(new Error('pdf.js')); return; } w.pdfjsLib.GlobalWorkerOptions.workerSrc = `${base}/pdf.worker.min.js`; resolve(w.pdfjsLib); };
+    s.onerror = () => { s.remove(); reject(new Error('pdf.js')); };
+    document.head.appendChild(s);
+  });
+}
 function loadPdfJs(): Promise<any> {
   const w = window as any;
   if (w.pdfjsLib) return Promise.resolve(w.pdfjsLib);
   if (!loader) {
-    loader = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = '/pdfjs/pdf.min.js';
-      s.onload = () => { w.pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.js'; resolve(w.pdfjsLib); };
-      s.onerror = () => { loader = null; reject(new Error('Could not load the PDF viewer.')); };
-      document.head.appendChild(s);
-    });
+    loader = SOURCES.reduce<Promise<any>>((p, base) => p.catch(() => loadFrom(base)), Promise.reject(new Error('start')))
+      .catch(() => { loader = null; throw new Error('Could not load the PDF viewer. Check the internet connection and try again.'); });
   }
   return loader;
 }

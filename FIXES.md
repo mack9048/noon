@@ -84,3 +84,7 @@ Not yet done / unverified: see final report.
 - Subject page: progress ring + "X of Y learned · Z left", book-wide resource tiles (lessons flagged `resources`), chapter list — all chapters open (no lock), each with mini progress and pending-test chip.
 - Chapter page (/courses/{id}/subject/{sid}/lesson/{lid}): progress strip, Take Exam banner, "Assessment pending" box, content rows.
 - Builder: lesson switch "Subject resources (not a chapter)" → `course_lessons.resources` (migration 003700, server update 43).
+
+## PDFs did not open anywhere (2026-12-14)
+- Cause: the in-app PDF viewer loaded PDF.js from /pdfjs, but those files never reach the live Vercel site (404), so no PDF could be shown or downloaded.
+- Fix: PdfViewer loads the same PDF.js 3.11.174 from cdnjs first (as the live room already does), with /pdfjs as fallback. The server side was fine (PDFs served as application/pdf).
