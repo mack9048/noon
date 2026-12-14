@@ -161,6 +161,7 @@ class CourseBuilderController extends Controller
             'description' => $l->description,
             'duration' => $l->duration,
             'free_preview' => $l->free_preview,
+            'resources' => (bool) $l->resources,
             'review_state' => $l->review_state, 'pending' => $l->pending,
             'items' => $l->items->map(fn (CourseItem $i) => self::itemData($i))->values(),
         ];
@@ -237,6 +238,7 @@ class CourseBuilderController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'duration' => ['nullable', 'string', 'max:20'],
             'free_preview' => ['sometimes', 'boolean'],
+            'resources' => ['sometimes', 'boolean'],
             'subject_id' => ['nullable', 'integer', Rule::exists('course_subjects', 'id')->where('course_id', $course->id)],
         ];
     }
@@ -249,6 +251,7 @@ class CourseBuilderController extends Controller
             'description' => $data['description'] ?? null,
             'duration' => $data['duration'] ?? null,
             'free_preview' => $data['free_preview'] ?? false,
+            'resources' => $data['resources'] ?? false,
             'course_subject_id' => $data['subject_id'] ?? null,
             'position' => (int) $course->lessons()->max('position') + 1,
         ] + ($this->teacher($request) ? ['review_state' => 'new', 'submitted_by' => $request->user()->id] : []));

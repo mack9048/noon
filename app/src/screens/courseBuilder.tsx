@@ -320,6 +320,7 @@ export function CourseStructure({ course, onChange }: { course: BCourse; onChang
                     <Row gap={6} style={{ flexWrap: 'wrap' }}>
                       <T v="small" style={{ flex: 1 }}>{plural(l.items.length, 'item')}{l.duration ? ` · ${l.duration}` : ''}</T>
                       {l.free_preview ? <Tag text="Free preview" tone="mint" /> : null}
+                      {l.resources ? <Tag text="Resources" tone="lav" /> : null}
                       <ReviewTag lesson={l} />
                     </Row>
                   </Pressable>
@@ -379,7 +380,7 @@ export function LessonBuilderScreen() {
   const { id, lessonId, new: isNew } = useLocalSearchParams<{ id: string; lessonId: string; new?: string }>();
   const lesson = useApi<LessonDetail>(/^\d+$/.test(String(lessonId)) ? `${M.api}/course-lessons/${lessonId}` : null);
   const course = useApi<BCourse>(/^\d+$/.test(String(id)) ? `${M.api}/courses/${id}` : null);
-  const [form, setForm] = useState<{ title: string; description: string; duration: string; free_preview: boolean; subject: string } | null>(null);
+  const [form, setForm] = useState<{ title: string; description: string; duration: string; free_preview: boolean; resources: boolean; subject: string } | null>(null);
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -390,14 +391,14 @@ export function LessonBuilderScreen() {
 
   useEffect(() => {
     const l = lesson.data;
-    if (l && !form) setForm({ title: isNew && /^Lesson \d+$/.test(l.title) ? '' : l.title, description: l.description ?? '', duration: l.duration ?? '', free_preview: l.free_preview, subject: String(l.subject_id ?? 0) });
+    if (l && !form) setForm({ title: isNew && /^Lesson \d+$/.test(l.title) ? '' : l.title, description: l.description ?? '', duration: l.duration ?? '', free_preview: l.free_preview, resources: !!l.resources, subject: String(l.subject_id ?? 0) });
   }, [lesson.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (lesson.loading && !lesson.data) return <Screen><Loading /></Screen>;
   if (!lesson.data || !form) return <Screen><ErrorBox message={lesson.error ?? 'This lesson was not found.'} onRetry={lesson.reload} /></Screen>;
   const l = lesson.data;
   const items = l.items;
-  const dirty = form.title !== l.title || form.description !== (l.description ?? '') || form.duration !== (l.duration ?? '') || form.free_preview !== l.free_preview || form.subject !== String(l.subject_id ?? 0);
+  const dirty = form.title !== l.title || form.description !== (l.description ?? '') || form.duration !== (l.duration ?? '') || form.free_preview !== l.free_preview || form.resources !== !!l.resources || form.subject !== String(l.subject_id ?? 0);
   const subjects = course.data?.subjects ?? [];
   const set = (k: keyof NonNullable<typeof form>) => (v: any) => { setSaved(''); setForm({ ...form, [k]: v }); };
 
@@ -405,7 +406,7 @@ export function LessonBuilderScreen() {
     if (!form.title.trim()) { setErr('Give the lesson a title.'); return; }
     setBusy(true); setErr('');
     try {
-      await api.put(`${M.api}/course-lessons/${l.id}`, { title: form.title.trim(), description: form.description.trim() || null, duration: form.duration.trim() || null, free_preview: form.free_preview, subject_id: Number(form.subject) || null });
+      await api.put(`${M.api}/course-lessons/${l.id}`, { title: form.title.trim(), description: form.description.trim() || null, duration: form.duration.trim() || null, free_preview: form.free_preview, resources: form.resources, subject_id: Number(form.subject) || null });
       await lesson.reload();
       setSaved('Saved.');
       then?.();
@@ -450,6 +451,10 @@ export function LessonBuilderScreen() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}><T style={{ fontSize: 14 }}>Free preview</T><T v="small">Anyone can open this lesson before joining the course.</T></View>
           <Switch value={form.free_preview} onValueChange={set('free_preview')} trackColor={{ true: colors.green, false: '#C3D3D8' }} thumbColor="#FFF" accessibilityLabel="Free preview" />
+        </Row>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}><T style={{ fontSize: 14 }}>Subject resources (not a chapter)</T><T v="small">Games, puzzles, question bank or exams for the whole book. Students see them as tiles above the chapters (with no subject: on Classroom, for the whole class).</T></View>
+          <Switch value={form.resources} onValueChange={set('resources')} trackColor={{ true: colors.green, false: '#C3D3D8' }} thumbColor="#FFF" accessibilityLabel="Subject resources" />
         </Row>
         {err ? <T style={{ color: colors.red }}>{err}</T> : null}
       </Panel>

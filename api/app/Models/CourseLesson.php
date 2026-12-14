@@ -16,9 +16,9 @@ class CourseLesson extends Model
         static::addGlobalScope(new Review);
     }
 
-    protected $fillable = ['course_id', 'course_subject_id', 'title', 'description', 'duration', 'free_preview', 'position', 'review_state', 'pending', 'submitted_by'];
+    protected $fillable = ['course_id', 'course_subject_id', 'title', 'description', 'duration', 'free_preview', 'resources', 'position', 'review_state', 'pending', 'submitted_by'];
 
-    protected $casts = ['free_preview' => 'boolean', 'pending' => 'array'];
+    protected $casts = ['free_preview' => 'boolean', 'resources' => 'boolean', 'pending' => 'array'];
 
     public function course(): BelongsTo
     {

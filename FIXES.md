@@ -78,3 +78,9 @@ Not yet done / unverified: see final report.
 ## Course folders (super admin Content)
 - Content → Courses: "Add to folder" on each course card; folders show first as folder cards, open one to see its courses. Migration 003600 (courses.folder). Needs server update 42.
 - Bottom menu: subject/section pages and the course player light up Classroom.
+
+## Chapter-based course structure (Class → Subjects → Chapters → Contents)
+- Classroom shows only the student's class subjects with a thin progress bar on each tile; extra tiles Games + Report; class-wide resources under "For the whole class".
+- Subject page: progress ring + "X of Y learned · Z left", book-wide resource tiles (lessons flagged `resources`), chapter list — all chapters open (no lock), each with mini progress and pending-test chip.
+- Chapter page (/courses/{id}/subject/{sid}/lesson/{lid}): progress strip, Take Exam banner, "Assessment pending" box, content rows.
+- Builder: lesson switch "Subject resources (not a chapter)" → `course_lessons.resources` (migration 003700, server update 43).

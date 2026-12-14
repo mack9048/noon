@@ -73,7 +73,7 @@ export interface CourseItem {
   url?: string | null; starts_at?: string | null; done?: boolean; body?: string | null; has_file?: boolean; lesson_id?: number | null; thumbnail_url?: string | null;
 }
 export interface CourseLessonRow {
-  id: number; subject_id: number | null; title: string; description?: string | null; duration?: string | null; free_preview: boolean; items: CourseItem[];
+  id: number; subject_id: number | null; title: string; description?: string | null; duration?: string | null; free_preview: boolean; resources?: boolean; items: CourseItem[];
   /** Tests the teacher linked to this lesson; done once the mark is entered. */
   tests?: { id: number; title: string; done: boolean }[];
   /** Past the free trial: the title shows but the lesson does not open. */

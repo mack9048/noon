@@ -89,7 +89,7 @@ class CourseController extends Controller
         $testsOf = fn ($lessonId) => $tests->where('course_lesson_id', $lessonId)->map(fn ($a) => ['id' => $a->id, 'title' => $a->title, 'done' => in_array($a->id, $marked, true)])->values();
         $lessonRows = fn () => $course->lessons->map(fn ($l) => [
             'id' => $l->id, 'subject_id' => $l->course_subject_id, 'title' => $l->title, 'description' => $l->description,
-            'duration' => $l->duration, 'free_preview' => $l->free_preview, 'locked' => ! $open($l->id), 'items' => $l->items->map($item)->values(),
+            'duration' => $l->duration, 'free_preview' => $l->free_preview, 'resources' => (bool) $l->resources, 'locked' => ! $open($l->id), 'items' => $l->items->map($item)->values(),
             'tests' => $testsOf($l->id),
         ]);
         if ($course->isLive()) {

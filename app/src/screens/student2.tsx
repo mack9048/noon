@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Grid, IconButton, IconTile, Row, Screen, T } from '@/components/ui';
 import { Tabs, demoNote } from '@/components/kit';
 import { WorkbookResults } from './workbooks';
-import { LiveBar, SubjectTiles, pale, subjectGrad } from './subjects';
+import { LiveBar, ResourceTiles, SubjectTiles, pale } from './subjects';
 import { Loading } from '@/components/ui';
 import { AppTile, DetailRows, G, HeroHeader, MiniStat, OverlapCard, Panel, Select, TileRows } from '@/components/kit2';
 import { BrandRow } from './home';
@@ -117,6 +117,13 @@ function SubjectTilesOrEmpty({ c, extra }: { c: CourseDetail | null; extra: Reac
   return <Grid cols={{ phone: 2, tablet: 3, desktop: 4 }} gap={12}>{extra}</Grid>;
 }
 
+/** Resource lessons that are not in a subject: for the whole class. */
+function ClassResources({ c }: { c: CourseDetail }) {
+  const ls = (c.lessons ?? []).filter((l) => l.resources && (!l.subject_id || !c.subjects?.some((x) => x.id === l.subject_id)));
+  if (!ls.some((l) => l.items.length)) return null;
+  return <View style={{ gap: 8, marginTop: 4 }}><T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>For the whole class</T><ResourceTiles c={c} lessons={ls} /></View>;
+}
+
 /* ---------- My Classroom ---------- */
 export function ClassroomScreen() {
   const base = useBase();
@@ -213,14 +220,14 @@ export function ClassroomScreen() {
         <View style={{ marginTop: 20, gap: 12 }}>
           <T style={{ fontFamily: fonts.semibold, fontSize: 18, letterSpacing: 1.5, textAlign: 'center', color: colors.ink }}>MY SUBJECTS</T>
           {course && !cdet.data && cdet.loading ? <Loading /> : (
-            <SubjectTilesOrEmpty c={course && !liveCourse ? cdet.data ?? null : null} extra={[
-              ...subjects.map((sp, i) => {
-                const g = subjectGrad(sp.title, i + 3);
-                return <AppTile key={sp.key} label={sp.title} icon="book" g={g} tint={pale(g)} height={130} onPress={() => { select(sp); router.push(`${base}/learn/materials?space=${sp.key}` as any); }} />;
-              }),
-              <AppTile key="puzzle" label="Puzzle" icon="extension-puzzle" g={G.green} tint={pale(G.green)} height={130} onPress={() => router.push(`${base}/games` as any)} />,
-              <AppTile key="report" label="Report" icon="bar-chart" g={G.blue} tint={pale(G.blue)} height={130} onPress={() => router.push(`${base}/performance` as any)} />,
-            ]} />
+            <>
+              <SubjectTilesOrEmpty c={course && !liveCourse ? cdet.data ?? null : null} extra={[
+                <AppTile key="puzzle" label="Games" icon="game-controller" g={G.green} tint={pale(G.green)} height={130} onPress={() => router.push(`${base}/games` as any)} />,
+                <AppTile key="report" label="Report" icon="bar-chart" g={G.blue} tint={pale(G.blue)} height={130} onPress={() => router.push(`${base}/performance` as any)} />,
+              ]} />
+              {/* Class-wide games, questions and exams (resource lessons outside any subject). */}
+              {cdet.data && !liveCourse ? <ClassResources c={cdet.data} /> : null}
+            </>
           )}
         </View>
       )}
