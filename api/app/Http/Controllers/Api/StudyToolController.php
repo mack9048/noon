@@ -8,12 +8,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
-/** Charts · Adkar · Slides · Forms · Audio books · Activities (HTML tools like a writing board or pick wheel) */
+/** Study tools: Charts · Adkar · Audio books · Activities, plus any kind the super admin invents. A tool can be an HTML page (writing board, pick wheel…). */
 class StudyToolController extends Controller
 {
     public function index(Request $request)
     {
-        $data = $request->validate(['type' => ['required', 'in:chart,adkar,slide,form,audio,activity']]);
+        $data = $request->validate(['type' => ['required', 'regex:/^[a-z0-9-]{2,30}$/']]);
         $boardId = $request->user()?->board_id;
 
         return StudyTool::where('type', $data['type'])
@@ -27,7 +27,7 @@ class StudyToolController extends Controller
     {
         abort_unless($tool->status === 'live' || $request->user()->hasRole('super'), 404);
         $tool->increment('views');
-        if ($tool->type === 'activity') {
+        if ($tool->isHtml()) {
             // HTML activities run inside a sandbox, from a short-lived signed link.
             return ['file_url' => rtrim(config('app.url'), '/').URL::temporarySignedRoute('study-tools.html', now()->addHours(3), ['id' => $tool->id], absolute: false), 'html' => true];
         }
@@ -38,8 +38,8 @@ class StudyToolController extends Controller
     /** The activity's HTML (signed link only), locked in a sandbox like the HTML games. */
     public function html(int $id)
     {
-        $tool = StudyTool::where('type', 'activity')->findOrFail($id);
-        abort_unless($tool->file_path && Storage::disk('local')->exists($tool->file_path), 404);
+        $tool = StudyTool::findOrFail($id);
+        abort_unless($tool->isHtml() && Storage::disk('local')->exists($tool->file_path), 404);
 
         return response(Storage::disk('local')->get($tool->file_path), 200, [
             'Content-Type' => 'text/html; charset=utf-8',
@@ -50,9 +50,20 @@ class StudyToolController extends Controller
         ]);
     }
 
+    /** Kinds of study tool beyond the built-in ones, for the student's Study tools list. */
+    public function types()
+    {
+        $builtIn = ['chart', 'adkar', 'audio', 'activity'];
+
+        return StudyTool::where('status', 'live')->whereNotIn('type', $builtIn)->selectRaw('type, count(*) as count')->groupBy('type')->get()
+            ->map(fn ($r) => ['type' => $r->type, 'label' => ucwords(str_replace('-', ' ', $r->type)), 'count' => (int) $r->count])->values();
+    }
+
     private function storeFile(Request $request, string $type): string
     {
-        return $type === 'activity'
+        $html = $type === 'activity' || in_array(strtolower($request->file('file')->getClientOriginalExtension()), ['html', 'htm'], true);
+
+        return $html
             ? $request->file('file')->storeAs('study-html', bin2hex(random_bytes(10)).'.html', 'local')
             : $request->file('file')->store('study-tools', 'public');
     }
@@ -60,7 +71,7 @@ class StudyToolController extends Controller
     private function dropFile(StudyTool $tool): void
     {
         if ($tool->file_path) {
-            Storage::disk($tool->type === 'activity' ? 'local' : 'public')->delete($tool->file_path);
+            Storage::disk($tool->isHtml() ? 'local' : 'public')->delete($tool->file_path);
         }
     }
 
@@ -126,7 +137,7 @@ class StudyToolController extends Controller
         $req = $partial ? 'sometimes' : 'required';
 
         return $request->validate([
-            'type' => [$req, 'in:chart,adkar,slide,form,audio,activity'],
+            'type' => [$req, 'regex:/^[a-z0-9-]{2,30}$/'],
             'title' => [$req, 'string', 'max:200'],
             'author' => ['nullable', 'string', 'max:80'],
             'is_new' => ['sometimes', 'boolean'],
@@ -136,7 +147,7 @@ class StudyToolController extends Controller
             'file' => match ($request->input('type', $request->route('tool')?->type)) {
                 'audio' => ['nullable', 'file', 'max:102400', 'extensions:mp3,m4a,aac,ogg,wav,opus'],
                 'activity' => ['nullable', 'file', 'max:5120', 'extensions:html,htm'],
-                default => ['nullable', 'file', 'max:20480', 'mimes:pdf,jpg,jpeg,png'],
+                default => ['nullable', 'file', 'max:20480', 'extensions:pdf,jpg,jpeg,png,html,htm'],
             },
         ]);
     }

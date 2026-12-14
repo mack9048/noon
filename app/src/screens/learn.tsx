@@ -716,24 +716,26 @@ export function SubjectScreen() {
 
 /* ================= Study tools: charts / adkar / slides / forms ================= */
 
-const toolMeta: Record<Exclude<ToolType, 'audio'>, { title: string; g: readonly string[] }> = {
-  chart: { title: 'Charts', g: gradients.chart }, adkar: { title: 'Adkar', g: gradients.adkar },
-  slide: { title: 'Slides', g: gradients.slides }, form: { title: 'Forms', g: gradients.forms }, activity: { title: 'Activities', g: gradients.activity },
+const toolMeta: Record<string, { title: string; g: readonly string[] }> = {
+  chart: { title: 'Charts', g: gradients.chart }, adkar: { title: 'Adkar', g: gradients.adkar }, activity: { title: 'Activities', g: gradients.activity },
 };
+const metaFor = (k: string) => toolMeta[k] ?? { title: k.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), g: gradients.activity };
 
 export function StudyToolsScreen() {
-  const { type } = useLocalSearchParams<{ type: ToolType }>();
-  const [t, setT] = useState<Exclude<ToolType, 'audio'>>(((type as ToolType) === 'audio' ? 'chart' : (type as Exclude<ToolType, 'audio'>)) ?? 'chart');
+  const { type } = useLocalSearchParams<{ type: string }>();
+  const [t, setT] = useState<string>(!type || type === 'audio' ? 'chart' : type);
+  const extra = useApi<{ type: string; label: string }[]>('/study-tools/types');
+  const kinds = [...Object.keys(toolMeta), ...(extra.data ?? []).map((x) => x.type).filter((k) => !(k in toolMeta))];
   const list = useApi<StudyTool[]>(`/study-tools?type=${t}`);
   return (
     <Screen back={false}>
       <GradientCard colors={gradients.brand} style={{ marginBottom: 14, gap: 12 }}>
         <Row gap={12}>
           <IconButton name="arrow-back" label="Back" tint="rgba(255,255,255,0.2)" color="#FFF" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-          <View><T style={{ fontFamily: fonts.semibold, fontSize: 28, color: '#FFF' }}>{toolMeta[t].title}</T><T style={{ color: '#E4DDFF' }}>Select one · {list.data?.length ?? 0} files</T></View>
+          <View><T style={{ fontFamily: fonts.semibold, fontSize: 28, color: '#FFF' }}>{metaFor(t).title}</T><T style={{ color: '#E4DDFF' }}>Select one · {list.data?.length ?? 0} files</T></View>
         </Row>
         <Segmented value={t} onChange={setT} activeColor={colors.violet}
-          options={(Object.keys(toolMeta) as Exclude<ToolType, 'audio'>[]).map((k) => ({ key: k, label: toolMeta[k].title }))} />
+          options={kinds.map((k) => ({ key: k, label: metaFor(k).title }))} />
       </GradientCard>
       {list.loading ? <Loading /> : (
         <Grid cols={{ phone: 1, tablet: 2, desktop: 3 }}>

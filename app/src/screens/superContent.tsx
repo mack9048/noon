@@ -11,14 +11,14 @@ import { useApi } from '@/lib/useApi';
 import type { Course, StudyTool, ToolType } from '@/lib/types';
 import type { HtmlGame } from '@/lib/games';
 import { colors, fonts, scriptFont } from '@/theme/tokens';
-import { ToolSheet, toolLabels } from './staff';
+import { ToolSheet, toolLabel, toolLabels } from './staff';
 
 type Tab = 'courses' | 'games' | 'resources';
 type SuperCourse = Omit<Course, 'status'> & { status: string; institution?: string | null; deleted_at?: string | null };
 type Bin = { deleted_at?: string | null };
 const GLYPH: Record<string, string> = { Arabic: 'ع', Quran: 'ق', Fiqh: 'ف', Seerah: 'س', Hifz: 'ح', Thajweed: 'ت', 'Duas & Adkar': 'د' };
-const TOOL_ICON: Record<ToolType, keyof typeof Ionicons.glyphMap> = { audio: 'headset', chart: 'bar-chart', adkar: 'moon', slide: 'albums', form: 'document-text', activity: 'game-controller' };
-const TOOL_TINT: Record<ToolType, readonly [string, string]> = { audio: colors.lav, chart: colors.butter, adkar: colors.mint, slide: colors.sky, form: colors.pink, activity: colors.lav };
+const TOOL_ICON: Record<string, keyof typeof Ionicons.glyphMap> = { audio: 'headset', chart: 'bar-chart', adkar: 'moon', activity: 'game-controller' };
+const TOOL_TINT: Record<string, readonly [string, string]> = { audio: colors.lav, chart: colors.butter, adkar: colors.mint, activity: colors.lav };
 const err = (e: unknown) => demoNote(e instanceof ApiError ? e.message : 'Could not do that. Please try again.');
 const ago = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '');
 
@@ -175,7 +175,7 @@ function ResourcesGrid({ newType, onNewDone }: { newType: ToolType | null; onNew
   const [f, setF] = useState<ResFilter>('all');
   const [editing, setEditing] = useState<StudyTool | null>(null);
   const all = live.data ?? [];
-  const types = Object.keys(toolLabels) as ToolType[];
+  const types = Array.from(new Set([...Object.keys(toolLabels), ...all.map((t) => t.type)])).filter((k) => k !== 'slide' && k !== 'form');
   const rows = f === 'deleted' ? bin.data ?? [] : all.filter((t) => f === 'all' || t.type === f);
   const reload = () => { live.reload(); bin.reload(); };
   const sheetOpen = editing || newType;
@@ -183,14 +183,14 @@ function ResourcesGrid({ newType, onNewDone }: { newType: ToolType | null; onNew
     <>
       <Chips value={f} onChange={setF} options={[
         { key: 'all', label: `All · ${all.length}` },
-        ...types.map((k) => ({ key: k as ResFilter, label: `${toolLabels[k]} · ${all.filter((t) => t.type === k).length}` })),
+        ...types.map((k) => ({ key: k as ResFilter, label: `${toolLabel(k)} · ${all.filter((t) => t.type === k).length}` })),
         { key: 'deleted', label: `Deleted · ${bin.data?.length ?? 0}` },
       ]} />
       {(live.loading && !live.data) ? <Loading /> : !rows.length ? <Empty text={f === 'deleted' ? 'The bin is empty.' : 'Nothing here yet. Tap Add resource.'} /> : (
         <Grid cols={GRID} gap={10}>
           {rows.map((t: any) => (
             <ContentCard key={t.id} tint={TOOL_TINT[t.type as ToolType] ?? colors.sky} icon={TOOL_ICON[t.type as ToolType] ?? 'document'} title={t.title}
-              meta={[toolLabels[t.type as ToolType] ?? t.type, t.author, f === 'deleted' ? `deleted ${ago(t.deleted_at)}` : t.views ? `${t.views} opens` : null].filter(Boolean).join(' · ')}
+              meta={[toolLabel(t.type), t.author, f === 'deleted' ? `deleted ${ago(t.deleted_at)}` : t.views ? `${t.views} opens` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : t.status === 'live' ? <StatusPill text="Published" tone="green" /> : <StatusPill text="Draft" tone="amber" />}
               onPress={f === 'deleted' ? undefined : () => setEditing(t)}
               bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/study-tools/${t.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/study-tools/${t.id}/forever`); reload(); }} /> : undefined} />

@@ -20,6 +20,12 @@ class StudyTool extends Model
 
     public function getFileUrlAttribute(): ?string
     {
-        return $this->file_path && $this->type !== 'activity' ? Storage::disk('public')->url($this->file_path) : null;
+        return $this->file_path && ! $this->isHtml() ? Storage::disk('public')->url($this->file_path) : null;
+    }
+
+    /** HTML tools are kept private and open from a signed, sandboxed link. */
+    public function isHtml(): bool
+    {
+        return (bool) $this->file_path && str_starts_with($this->file_path, 'study-html/');
     }
 }

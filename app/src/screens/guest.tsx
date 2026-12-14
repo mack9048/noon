@@ -22,7 +22,7 @@ const FREE_LESSONS = 2;
 const FEATURES: [string, keyof typeof Ionicons.glyphMap, [string, string], string | null][] = [
   ['Quran & Hifz', 'book', ['#3DD9A8', '#0E7A50'], '/guest/quran'], ['Ask AI', 'sparkles', ['#7D9BFF', '#4255E0'], '/guest/ai'],
   ['Adkar', 'ellipse', ['#FFD25A', '#F08A24'], '/guest/tools/adkar'], ['Charts', 'stats-chart', ['#FFB86B', '#E8681E'], '/guest/tools/chart'],
-  ['Slides', 'easel', ['#FF7EC4', '#C2307E'], '/guest/tools/slide'], ['Audio books', 'headset', ['#B05CF0', '#7B2FD8'], '/guest/audio'],
+  ['Activities', 'game-controller', ['#FF7EC4', '#C2307E'], '/guest/tools/activity'], ['Audio books', 'headset', ['#B05CF0', '#7B2FD8'], '/guest/audio'],
   ['Live class', 'videocam', ['#FF8FA3', '#D6336C'], null], ['Class chat', 'chatbubbles', ['#5EE08F', '#1E8A4C'], null],
   ['Attendance', 'calendar', ['#7D9BFF', '#4255E0'], null], ['Fees', 'receipt', ['#FFD25A', '#F08A24'], null],
   ['Report card', 'ribbon', ['#3DD9A8', '#0E7A50'], null], ['Leave', 'airplane', ['#FF7EC4', '#C2307E'], null],

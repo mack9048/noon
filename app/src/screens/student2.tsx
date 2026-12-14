@@ -342,6 +342,7 @@ export function ClassDoneScreen() {
 export function ExploreScreen() {
   const base = useBase();
   const go = (p: string) => () => router.push(`${base}${p}` as any);
+  const customTypes = useApi<{ type: string; label: string }[]>("/study-tools/types");
   return (
     <Screen bar={false}>
       <T v="h1" style={{ marginTop: 8 }}>Explore</T>
@@ -363,9 +364,9 @@ export function ExploreScreen() {
       <T v="h2" style={{ marginTop: 18, marginBottom: 10 }}>Study tools</T>
       <TileRows cols={4} gap={8}>
         <IconTile gradient={['#3DD9A8', '#0E7A50']} icon="flower-outline" label="Adkar" onPress={go('/tools/adkar')} />
-        <IconTile gradient={['#FF7EC4', '#C2307E']} icon="image-outline" label="Slides" onPress={go('/tools/slide')} />
         <IconTile gradient={['#FFD25A', '#F08A24']} icon="stats-chart" label="Charts" onPress={go('/tools/chart')} />
-        <IconTile gradient={['#7D9BFF', '#4255E0']} icon="document-text-outline" label="Forms" onPress={go('/tools/form')} />
+        <IconTile gradient={['#B05CF0', '#7B2FD8']} icon="game-controller-outline" label="Activities" onPress={go('/tools/activity')} />
+        {(customTypes.data ?? []).map((c) => <IconTile key={c.type} gradient={['#7D9BFF', '#4255E0']} icon="apps-outline" label={c.label} onPress={go(`/tools/${c.type}`)} />)}
         <IconTile gradient={['#FFB547', '#E07B0E']} icon="storefront-outline" label="Shop" onPress={go('/shop')} />
       </TileRows>
       <BarCard g={['#FF9A3D', '#F06A24']} icon="library-outline" title="Virtual Library" sub="E-books, textbooks & reference" onPress={go('/support')} />

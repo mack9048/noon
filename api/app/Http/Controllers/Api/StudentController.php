@@ -395,6 +395,22 @@ class StudentController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Recycle bin: students that were removed, newest first (they can be restored). */
+    public function removed(Request $request)
+    {
+        return User::onlyTrashed()->where('tenant_id', $request->user()->tenant_id)->where('role', 'student')
+            ->orderByDesc('deleted_at')->limit(500)->get(['id', 'name', 'admission_no', 'class_id', 'deleted_at'])
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'admission_no' => $u->admission_no, 'removed_at' => $u->deleted_at?->toIso8601String()]);
+    }
+
+    public function restore(Request $request, int $id)
+    {
+        $u = User::onlyTrashed()->where('tenant_id', $request->user()->tenant_id)->where('role', 'student')->findOrFail($id);
+        $u->restore();
+
+        return response()->json(['ok' => true]);
+    }
+
     /** A student's photo (or remove it with remove=1). */
     public function photo(Request $request, int $id)
     {

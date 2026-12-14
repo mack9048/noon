@@ -137,6 +137,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/games', [GameController::class, 'index']);
     Route::get('/games/{id}/play', [GameController::class, 'play'])->whereNumber('id');
 
+    Route::get('/study-tools/types', [StudyToolController::class, 'types']);
     Route::get('/study-tools', [StudyToolController::class, 'index']);
     Route::post('/study-tools/{tool}/open', [StudyToolController::class, 'open']);
 
@@ -198,6 +199,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::put('/students/{id}', [StudentController::class, 'update'])->whereNumber('id');
         Route::post('/students', [StudentController::class, 'store']);
         Route::delete('/students/{id}', [StudentController::class, 'destroy'])->whereNumber('id');
+        Route::get('/students/removed', [StudentController::class, 'removed']);
+        Route::post('/students/{id}/restore', [StudentController::class, 'restore'])->whereNumber('id');
         Route::post('/users/{id}/photo', [StudentController::class, 'photo'])->whereNumber('id');
         Route::get('/admins', [StudentController::class, 'admins']);
         Route::post('/admins', [StudentController::class, 'storeAdmin']);

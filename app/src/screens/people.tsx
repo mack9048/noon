@@ -127,6 +127,7 @@ export function StudentsDirectoryScreen() {
           <ToolBtn icon="add" label="Admit" primary onPress={() => router.push('/admin/students/new' as any)} />
           <ToolBtn icon="cloud-upload-outline" label="Bulk add" onPress={() => router.push('/admin/bulk' as any)} />
           <ToolBtn icon="people-outline" label="Batches" onPress={() => router.push('/admin/batches' as any)} />
+          <ToolBtn icon="trash-bin-outline" label="Removed" onPress={() => router.push('/admin/students/removed' as any)} />
           <ToolBtn icon="wallet-outline" label="Fees" onPress={() => router.push('/admin/fees' as any)} />
         </Row>
       </Row>
@@ -354,11 +355,15 @@ export function StudentProfileScreen() {
   return (
     <Page>
       <ProfileHeader label="STUDENT PROFILE" name={s.name} sub={klass} photo={photoUrl ?? (s as any).photo_url} onPhoto={() => changePhoto(s.id)}
-        chips={<><Chip text={s.admission_no ?? '—'} />{s.blocked ? <Chip text="Blocked" tone="red" /> : <Chip text="Active" tone="green" />}</>}
+        chips={<><Chip text={s.admission_no ?? '—'} />{s.blocked ? <Chip text="Inactive" tone="red" /> : <Chip text="Active" tone="green" />}</>}
         actions={<>
           <ToolBtn icon="wallet-outline" label="Collect" onPress={() => setTab('payments')} />
           {s.parent_phone ? <ToolBtn icon="logo-whatsapp" label="WhatsApp" onPress={() => wa(s.parent_phone!, `Assalamu alaikum, this is the office about ${s.name}.`)} /> : null}
           <ToolBtn icon="create-outline" label="Edit Profile" primary onPress={() => router.push(`/admin/students/${s.id}/edit` as any)} />
+          <ToolBtn icon={s.blocked ? 'checkmark-circle-outline' : 'pause-circle-outline'} label={s.blocked ? 'Make active' : 'Make inactive'} onPress={async () => {
+            try { await api.put(`/admin/students/${s.id}`, { blocked: !s.blocked }); say(s.blocked ? `${s.name} is active again.` : `${s.name} is inactive and cannot sign in. Make active to let them back in.`); reload(); }
+            catch (e) { say(e instanceof ApiError ? e.message : 'Could not update the student.', 'error'); }
+          }} />
           <ToolBtn icon="trash-outline" label="Remove" onPress={async () => {
             if (!(await confirmBox(`Remove ${s.name} from the institution? They can no longer sign in. Their records are kept.`, { yes: 'Remove', danger: true }))) return;
             try { await api.del(`/admin/students/${s.id}`); say('Student removed.'); router.replace('/admin/people' as any); }
@@ -395,7 +400,7 @@ export function StudentProfileScreen() {
           ['Login (admission no.)', <T key="l" style={{ ...mono, color: INK }}>{s.admission_no ?? '—'}</T>],
           ['Password', <Pressable key="p" onPress={() => router.push('/admin/people' as any)}><T style={{ color: TEAL, fontFamily: fonts.semibold }}>Set a new password in People & passwords →</T></Pressable>],
           ['Send login on WhatsApp', s.parent_phone ? <Pressable key="w" onPress={() => wa(s.parent_phone!, `Assalamu alaikum. ${s.name}'s Noon app login: ${s.admission_no}. Open https://www.noonlearn.com/login`)}><T style={{ color: '#16A34A', fontFamily: fonts.semibold }}>Send to {showPhone(s.parent_phone)}</T></Pressable> : '—'],
-          ['Account', s.blocked ? 'Blocked (cannot sign in)' : 'Active'],
+          ['Account', s.blocked ? 'Inactive (cannot sign in)' : 'Active'],
         ]} />
       )}
     </Page>
@@ -479,6 +484,36 @@ export function StaffProfileScreen() {
             <Pressable key={c.id} onPress={() => router.push(`/admin/manage/${c.id}` as any)}><Row gap={10} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#EEF2F6' }}><Ionicons name="school-outline" size={18} color={TEAL} /><T style={{ flex: 1 }}>{c.title}</T><Chip text={c.status} /></Row></Pressable>
           )) : <T v="small">No courses yet. Choose the teacher of a course in Course management.</T>}
         </Box>
+      )}
+    </Page>
+  );
+}
+
+
+/** Recycle bin: students that were removed. Restoring brings the student and their records back. */
+export function RemovedStudentsScreen() {
+  const { data, loading, reload } = useApi<{ id: number; name: string; admission_no: string | null; removed_at: string }[]>('/admin/students/removed');
+  const restore = async (id: number, name: string) => {
+    try { await api.post(`/admin/students/${id}/restore`); say(`${name} is back in the student list.`); reload(); }
+    catch (e) { say(e instanceof ApiError ? e.message : 'Could not restore the student.', 'error'); }
+  };
+  return (
+    <Page>
+      <View style={{ marginBottom: 12, alignItems: 'flex-start' }}><BackButton to="/admin/students" /></View>
+      <T style={{ fontSize: 28, fontFamily: fonts.semibold, color: INK }}>Removed students</T>
+      <T v="small" style={{ marginBottom: 12 }}>Students you removed are kept here. Restore one to let them sign in again.</T>
+      {loading && !data ? <Loading /> : !data?.length ? <Empty text="No removed students." /> : (
+        <View style={{ gap: 8 }}>
+          {data.map((r) => (
+            <Row key={r.id} style={{ backgroundColor: '#FFF', borderRadius: 16, padding: 12, justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{r.name}</T>
+                <T v="small">{[r.admission_no, `removed ${new Date(r.removed_at).toLocaleDateString()}`].filter(Boolean).join(' · ')}</T>
+              </View>
+              <Button title="Restore" kind="ghost" icon="arrow-undo-outline" style={{ height: 40 }} onPress={() => restore(r.id, r.name)} />
+            </Row>
+          ))}
+        </View>
       )}
     </Page>
   );

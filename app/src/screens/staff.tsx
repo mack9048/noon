@@ -186,7 +186,10 @@ export function SuperCoursesScreen() {
 
 /* ================= Super admin: study tools CRUD ================= */
 
-export const toolLabels: Record<ToolType, string> = { audio: 'Audio books', chart: 'Charts', adkar: 'Adkar', slide: 'Slides', form: 'Forms', activity: 'Activities' };
+export const toolLabels: Record<string, string> = { audio: 'Audio books', chart: 'Charts', adkar: 'Adkar', activity: 'Activities' };
+/** Name for any kind, including ones the super admin made up. */
+export const toolLabel = (k: string) => toolLabels[k] ?? k.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+export const toolSlug = (n: string) => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 
 export function SuperToolsScreen() {
   const list = useApi<StudyTool[]>('/super/study-tools');
@@ -198,12 +201,12 @@ export function SuperToolsScreen() {
 
   return (
     <Screen>
-      <Header title="Resources" subtitle="Audio books · Charts · Adkar · Slides · Forms" back={false} right={<Button title="Add" icon="add" style={{ height: 46 }} onPress={() => setEditing('new')} />} />
+      <Header title="Resources" subtitle="Audio books · Charts · Adkar · Activities · and any kind you add" back={false} right={<Button title="Add" icon="add" style={{ height: 46 }} onPress={() => setEditing('new')} />} />
       <Grid cols={{ phone: 3, tablet: 5, desktop: 5 }} gap={8}>
-        {(Object.keys(toolLabels) as ToolType[]).map((k) => (
+        {Array.from(new Set([...Object.keys(toolLabels), ...(list.data ?? []).map((t) => t.type).filter((k) => k !== 'slide' && k !== 'form')])).map((k) => (
           <Card key={k} onPress={() => setTab(k)} style={{ alignItems: 'center', borderWidth: 2, borderColor: k === tab ? '#F2B518' : 'transparent' }}>
             <T style={{ fontFamily: fonts.semibold, fontSize: 20 }}>{(list.data ?? []).filter((t) => t.type === k).length}</T>
-            <T v="small" style={{ color: k === tab ? colors.ink : colors.muted }}>{toolLabels[k]}</T>
+            <T v="small" style={{ color: k === tab ? colors.ink : colors.muted }}>{toolLabel(k)}</T>
           </Card>
         ))}
       </Grid>
@@ -237,18 +240,19 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
   const [err, setErr] = useState('');
   const audio = type === 'audio';
   const activity = type === 'activity';
+  const [newKind, setNewKind] = useState('');
   const [isNew, setIsNew] = useState(tool?.is_new ?? true);
   const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [busy, setBusy] = useState(false);
 
   const pick = async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: audio ? ['audio/*'] : activity ? ['text/html'] : ['application/pdf', 'image/*'], copyToCacheDirectory: true });
+    const res = await DocumentPicker.getDocumentAsync({ type: audio ? ['audio/*'] : activity ? ['text/html'] : ['application/pdf', 'image/*', 'text/html'], copyToCacheDirectory: true });
     if (!res.canceled) setFile(res.assets[0]);
   };
   const save = async (status: 'draft' | 'live') => {
     setBusy(true); setErr('');
     try {
-      let body: any = { type, title, is_new: isNew, status, ...(audio ? { author } : {}) };
+      let body: any = { type: newKind.trim() ? toolSlug(newKind) : type, title, is_new: isNew, status, ...(audio ? { author } : {}) };
       if (file && !USE_MOCK) {
         const fd = new FormData();
         Object.entries(body).forEach(([k, v]) => fd.append(k, String(v === true ? 1 : v === false ? 0 : v)));
@@ -268,7 +272,9 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,58,0.35)' }} onPress={onClose} />
       <View style={{ backgroundColor: '#FFF', borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 20, gap: 12, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <Row><T v="h2" style={{ flex: 1 }}>{tool ? 'Edit resource' : 'Add resource'}</T><IconButton name="close" label="Close" tint={colors.bg} size={38} onPress={onClose} /></Row>
-        <Segmented value={type} onChange={setType} activeColor="#F2B518" options={(Object.keys(toolLabels) as ToolType[]).map((k) => ({ key: k, label: toolLabels[k] }))} />
+        <Segmented value={type} onChange={(k) => { setType(k); setNewKind(''); }} activeColor="#F2B518" options={Array.from(new Set([...Object.keys(toolLabels), ...(tool && !toolLabels[tool.type] ? [tool.type] : [])])).map((k) => ({ key: k, label: toolLabel(k) }))} />
+        {!tool ? <Field label="Or a new kind of tool (optional)" value={newKind} onChangeText={setNewKind} placeholder="eg. Writing board, Scoreboard, Pick wheel" /> : null}
+        <T v="small">Upload a PDF or picture, or an HTML file (it runs safely inside the app).</T>
         <Field label="Title (Malayalam, Arabic or English)" value={title} onChangeText={setTitle} placeholder="eg. നിസ്കാരം" style={{ fontFamily: scriptFont(title || 'a') }} />
         {audio ? <Field label="Narrator / author (optional)" value={author} onChangeText={setAuthor} placeholder="eg. Usthad Ahmed" /> : null}
         <Card onPress={pick} tint={colors.surfaceSoft} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9BB6BE' }}>

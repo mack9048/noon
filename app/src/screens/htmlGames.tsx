@@ -16,6 +16,9 @@ import { AGE_GROUPS, AUDIENCE_LABEL, fileSize, MODE_LABEL, saveGame, type GameAu
 import { colors, fonts } from '@/theme/tokens';
 import { ImageHint } from '@/components/ImageHint';
 import { shareGame } from '@/lib/shareGame';
+import { useAuth } from '@/lib/auth';
+
+const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.noonlearn.app';
 
 const say = (m: string) => (Platform.OS === 'web' ? (globalThis as any).alert?.(m) : null);
 const GRADS: [string, string][] = [['#8A6CFF', '#5B43E0'], ['#3DD9A8', '#12A6A0'], ['#FF9A3D', '#FF5E7E'], ['#4C8DF6', '#1F5FE0'], ['#FF9EC7', '#E0368C']];
@@ -254,6 +257,7 @@ export function GameFormScreen() {
 
 /* ---------- Player (all roles) ---------- */
 export function GamePlayScreen() {
+  const { user: me } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const base = useBase();
   const { data, error } = useApi<{ game: HtmlGame; url: string }>(/^\d+$/.test(String(id)) ? `/games/${id}/play` : null);
@@ -273,6 +277,14 @@ export function GamePlayScreen() {
         {data?.game ? <Pressable accessibilityRole="button" accessibilityLabel="Share this game" onPress={() => shareGame(data.game)} style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#25D366', flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="logo-whatsapp" size={18} color="#FFF" /><T style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 13 }}>Share</T></Pressable> : null}
         {Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={full} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="expand" size={20} color="#FFF" /></Pressable> : null}
       </Row>
+      {Platform.OS === 'web' && me?.role === 'guest' ? (
+        <Row gap={10} style={{ backgroundColor: '#17315E', paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'space-between' }}>
+          <T numberOfLines={2} style={{ color: '#DCE6F7', flex: 1, fontSize: 13 }}>Enjoying this? Get the Noon Learn app for more games, classes and Quran.</T>
+          <Pressable accessibilityRole="button" accessibilityLabel="Get the Noon Learn app" onPress={() => Linking.openURL(PLAY_STORE)} style={{ height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: '#FFD25A', alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ fontFamily: fonts.semibold, color: '#4A3300', fontSize: 13 }}>Get the app</T>
+          </Pressable>
+        </Row>
+      ) : null}
       {error ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}><T style={{ color: '#FFF', textAlign: 'center' }}>This game is not available right now.</T></View>
         : !data ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><T style={{ color: '#C9D5E6' }}>Loading the game…</T></View>
         : Platform.OS === 'web' ? (<View style={{ flex: 1 }}>{
