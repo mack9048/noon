@@ -7,6 +7,7 @@ import { demoNote } from '@/components/kit';
 import { useApi } from '@/lib/useApi';
 import { useBase } from '@/lib/useBase';
 import { SECTIONS, defaultSection } from '@/lib/courseBuilder';
+import { StatusChip, type WorkbookRow } from './workbooks';
 import type { CourseDetail, CourseItem, CourseLessonRow } from '@/lib/types';
 import { colors, fonts } from '@/theme/tokens';
 
@@ -92,6 +93,7 @@ export function CourseSectionScreen() {
   const base = useBase();
   const { section } = useLocalSearchParams<{ section: string }>();
   const { id, course, c, title, lessons } = useCourseSubject();
+  const wb = useApi<{ items: WorkbookRow[] }>('/me/workbooks');
   if (course.loading && !c) return <Screen><Loading /></Screen>;
   if (!c) return <Screen><ErrorBox message={course.error ?? 'Not found'} onRetry={course.reload} /></Screen>;
   const meta = SECTIONS.find((s) => s.key === section);
@@ -144,6 +146,10 @@ export function CourseSectionScreen() {
               <View style={{ flex: 1 }}>
                 <T style={{ fontFamily: fonts.semibold }} numberOfLines={2}>{r.l.title}</T>
                 <T v="small">{r.items.length} item{r.items.length === 1 ? '' : 's'}{done ? ' · Done' : current ? ' · Continue here' : ''}</T>
+                {section === 'workbook' ? (() => {
+                  const w = wb.data?.items.find((x) => x.item_id != null && r.items.some((it) => it.id === x.item_id));
+                  return w ? <View style={{ marginTop: 4, gap: 2 }}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><StatusChip status={w.status} />{w.percent != null ? <T v="small">{w.marks_obtained}/{w.marks_out_of}</T> : null}</View>{w.comment ? <T v="small" style={{ fontStyle: 'italic' }}>“{w.comment}”</T> : null}</View> : null;
+                })() : null}
               </View>
               {shut ? <Ionicons name="lock-closed-outline" size={16} color={colors.muted} /> : <Ionicons name={done ? 'checkmark-circle' : 'play-circle'} size={26} color={done ? colors.green : colors.violet} />}
             </Card>

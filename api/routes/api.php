@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\SiteController;
 use App\Http\Controllers\Api\StudentController;
 use App\Http\Controllers\Api\StudyToolController;
 use App\Http\Controllers\Api\TenantController;
+use App\Http\Controllers\Api\WorkbookController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +78,7 @@ Route::get('/games/{id}/file', [GameController::class, 'file'])->whereNumber('id
 // HTML lesson content; only through the short-lived signed link from /course-items/{item}/open.
 Route::get('/course-items/{id}/html', [CourseBuilderController::class, 'html'])->whereNumber('id')->name('course-items.html')->middleware('signed:relative');
 Route::get('/study-tools/{id}/html', [StudyToolController::class, 'html'])->whereNumber('id')->name('study-tools.html')->middleware('signed:relative');
+Route::get('/workbooks/{id}/file', [WorkbookController::class, 'file'])->whereNumber('id')->name('workbooks.file')->middleware('signed:relative');
 Route::get('/course-work/{id}/file', [CourseWorkController::class, 'file'])->whereNumber('id')->name('course-work.file')->middleware('signed:relative');
 // Public admission form (from the link the institution shares)
 Route::post('/apply/{code}', [AdmissionController::class, 'apply'])->middleware('throttle:join');
@@ -112,6 +114,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/course-items/{item}/work', [CourseWorkController::class, 'mine']);
     Route::post('/course-items/{item}/work', [CourseWorkController::class, 'store'])->middleware('throttle:20,1');
     Route::delete('/course-work/{id}', [CourseWorkController::class, 'destroy'])->whereNumber('id');
+    Route::get('/course-items/{item}/workbook', [WorkbookController::class, 'mine']);
+    Route::post('/course-items/{item}/workbook', [WorkbookController::class, 'submit'])->middleware('throttle:20,1');
+    Route::get('/me/workbooks', [WorkbookController::class, 'me']);
     Route::get('/course-categories', [CourseBuilderController::class, 'categories']);
     // Nooni voice assistant (every role). Limited per minute here and per day in the controller.
     Route::post('/nooni', [NooniController::class, 'ask'])->middleware('throttle:12,1');
@@ -273,6 +278,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::put('/course-live-classes/{class}', [ManageCourseController::class, 'updateLiveClass']);
         Route::delete('/course-live-classes/{class}', [ManageCourseController::class, 'destroyLiveClass']);
         Route::get('/courses/{course}/work', [CourseWorkController::class, 'staffIndex']);
+        Route::get('/courses/{course}/workbooks', [WorkbookController::class, 'staffIndex']);
+        Route::get('/students/{id}/workbooks', [WorkbookController::class, 'student'])->whereNumber('id');
+        Route::get('/workbooks/{id}/open', [WorkbookController::class, 'open'])->whereNumber('id');
+        Route::post('/workbooks/{id}/review', [WorkbookController::class, 'review'])->whereNumber('id');
         Route::get('/reviews', [CourseBuilderController::class, 'reviews']);
         Route::post('/reviews', [CourseBuilderController::class, 'decide']);
     };

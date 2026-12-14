@@ -1,7 +1,7 @@
 // Super admin course builder: subjects (optional) → lessons as a grid of cards → each lesson's
 // content (video, audios in order, PDF, HTML, note, image, link, live class). Saved as you go.
 // Also: the course category list, and the viewer students use for HTML / notes / images.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { appendFile, pickImage } from '@/lib/pickImage';
 import { ImageHint, hintText } from '@/components/ImageHint';
@@ -638,14 +638,15 @@ function ItemSheet({ lessonId, kind, item, onClose, onSaved }: { lessonId: numbe
 const canOpen = (it: BItem) => (it.kind === 'html' ? !!it.has_file : it.kind === 'note' ? !!it.body : !!it.url);
 
 let showViewer: ((v: Viewer) => void) | null = null;
-type Viewer = { title: string; kind: 'html' | 'note' | 'image'; src: string };
+type WorkbookCtx = { mode: 'student'; itemId: number } | { mode: 'review'; subId: number; api: string; fileUrl: string; fileName: string; answers: number; onDone?: () => void };
+type Viewer = { title: string; kind: 'html' | 'note' | 'image'; src: string; workbook?: WorkbookCtx };
 
 /** Open a content item: HTML runs in a sandbox, notes and images show in the app, the rest open their link. */
 export async function openContent(it: { id: number; kind: ContentKind; title: string; url?: string | null; body?: string | null }) {
   try {
     if (it.kind === 'html') {
-      const r = await api.get<{ url: string }>(`/course-items/${it.id}/open`);
-      if (Platform.OS === 'web' && showViewer) showViewer({ title: it.title, kind: 'html', src: r.url });
+      const r = await api.get<{ url: string; workbook?: 'student' | 'staff' | null }>(`/course-items/${it.id}/open`);
+      if (Platform.OS === 'web' && showViewer) showViewer({ title: it.title, kind: 'html', src: r.url, workbook: r.workbook === 'student' ? { mode: 'student', itemId: it.id } : undefined });
       else Linking.openURL(r.url);
       return;
     }
@@ -657,10 +658,105 @@ export async function openContent(it: { id: number; kind: ContentKind; title: st
   }
 }
 
+/** A workbook page inside the course player: its "Send to teacher" goes to the teacher through the app. */
+export function useStudentWorkbook(frame: React.MutableRefObject<any>, itemId: number, enabled: boolean) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !enabled) return;
+    const on = async (e: MessageEvent) => {
+      const d = e.data;
+      if (!d?.noon || d.type !== 'save' || e.source !== frame.current?.contentWindow) return;
+      const reply = (ok: boolean) => frame.current?.contentWindow?.postMessage({ noon: 1, type: 'saved', ok }, '*');
+      try {
+        const fd = new FormData();
+        fd.append('file', new Blob([d.html], { type: 'text/html' }), 'workbook.html');
+        await api.post(`/course-items/${itemId}/workbook`, fd);
+        reply(true);
+      } catch (err) { reply(false); demoNote(errText(err, 'Could not send your work.')); }
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, [frame, itemId, enabled]);
+}
+
+/** Teacher: open a child's workbook in the review file; marks, comment and redo are saved to the child's record. */
+export async function openWorkbookReview(api_: string, sub: { id: number; student: string }, onDone?: () => void) {
+  try {
+    const r = await api.get<{ review_url: string | null; file_url: string; file_name: string; title: string; answers: number }>(`${api_}/workbooks/${sub.id}/open`);
+    if (!r.review_url) return demoNote('Upload the teacher review file for this workbook first (the file with the review bar).');
+    if (Platform.OS !== 'web' || !showViewer) return demoNote('Open the workbook review on the web version (www.noonlearn.com).');
+    showViewer({ title: `${r.title} · ${sub.student}`, kind: 'html', src: r.review_url, workbook: { mode: 'review', subId: sub.id, api: api_, fileUrl: r.file_url, fileName: r.file_name, answers: r.answers, onDone } });
+  } catch (e) { demoNote(errText(e, 'Could not open this workbook.')); }
+}
+
+/** Marks, comment and redo for a reviewed workbook. */
+function ReviewSheet({ ctx, html, out, onClose }: { ctx: Extract<WorkbookCtx, { mode: 'review' }>; html: string | null; out: number; onClose: (saved: boolean) => void }) {
+  const [got, setGot] = useState(out ? String(out) : '');
+  const [outOf, setOutOf] = useState(ctx.answers ? String(ctx.answers) : '');
+  const [comment, setComment] = useState('');
+  const [redo, setRedo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const fd = new FormData();
+      if (html) fd.append('file', new Blob([html], { type: 'text/html' }), 'reviewed.html');
+      if (got !== '') fd.append('marks_obtained', got);
+      if (outOf !== '') fd.append('marks_out_of', outOf);
+      if (comment.trim()) fd.append('comment', comment.trim());
+      fd.append('redo', redo ? '1' : '0');
+      await api.post(`${ctx.api}/workbooks/${ctx.subId}/review`, fd);
+      onClose(true);
+    } catch (e) { setErr(errText(e, 'Could not save the review.')); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet title="Save review" onClose={() => onClose(false)}>
+      <Row gap={10}>
+        <View style={{ flex: 1 }}><Input label="Marks" value={got} onChangeText={(v) => setGot(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="e.g. 18" /></View>
+        <View style={{ flex: 1 }}><Input label="Out of" value={outOf} onChangeText={(v) => setOutOf(v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="e.g. 20" /></View>
+      </Row>
+      <Input label="Comment for the child" value={comment} onChangeText={setComment} placeholder="Well done! Write the last word again." multiline />
+      <Row gap={10}><T style={{ flex: 1, fontFamily: fonts.semibold }}>Ask the child to do it again</T><Switch value={redo} onValueChange={setRedo} trackColor={{ true: colors.green, false: '#C3D3D8' }} thumbColor="#FFF" accessibilityLabel="Redo" /></Row>
+      {err ? <ErrorBox message={err} /> : null}
+      <Button title="Save review" loading={busy} onPress={save} />
+    </Sheet>
+  );
+}
+
 /** Mount once on a screen that opens content (full-screen viewer for HTML / notes / images). */
 export function ContentViewerHost() {
   const [v, setV] = useState<Viewer | null>(null);
+  const frame = useRef<any>(null);
+  const [rv, setRv] = useState<{ html: string | null; out: number } | null>(null);
   useEffect(() => { showViewer = setV; return () => { if (showViewer === setV) showViewer = null; }; }, []);
+  // The workbook page talks to the app through messages: the student's copy goes to the teacher; the teacher's marks come back.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !v?.workbook) return;
+    const wb = v.workbook;
+    const post = (m: object) => frame.current?.contentWindow?.postMessage({ noon: 1, ...m }, '*');
+    const on = async (e: MessageEvent) => {
+      const d = e.data;
+      if (!d?.noon || e.source !== frame.current?.contentWindow) return;
+      try {
+        if (wb.mode === 'student' && d.type === 'save') {
+          const fd = new FormData();
+          fd.append('file', new Blob([d.html], { type: 'text/html' }), 'workbook.html');
+          await api.post(`/course-items/${wb.itemId}/workbook`, fd);
+          post({ type: 'saved', ok: true });
+        } else if (wb.mode === 'review' && d.type === 'ready') {
+          const html = await (await fetch(wb.fileUrl)).text();
+          post({ type: 'load', html, name: wb.fileName });
+        } else if (wb.mode === 'review' && d.type === 'reviewed') {
+          const marks = Object.keys(JSON.parse((String(d.html).match(/<script id="saved" type="application\/json">([^<]*)<\/script>/) ?? [])[1] || '{}').answers?._marks ?? {}).length;
+          setRv({ html: d.html, out: marks });
+        }
+      } catch (err) {
+        if (d.type === 'save') { post({ type: 'saved', ok: false }); demoNote(errText(err, 'Could not send your work.')); }
+      }
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, [v]);
   if (!v) return null;
   return (
     <Modal animationType="slide" onRequestClose={() => setV(null)}>
@@ -673,7 +769,7 @@ export function ContentViewerHost() {
         </Row>
         {v.kind === 'html' ? (
           <View style={{ flex: 1 }}>{React.createElement('iframe', {
-            src: v.src, title: v.title,
+            ref: frame, src: v.src, title: v.title,
             // No allow-same-origin: the page gets its own blank origin and can't touch the app or its login.
             sandbox: 'allow-scripts allow-pointer-lock allow-modals allow-forms',
             allow: 'autoplay; fullscreen', allowFullScreen: true,
@@ -688,6 +784,12 @@ export function ContentViewerHost() {
             <Card><T style={{ fontSize: 16, lineHeight: 26 }}>{v.src}</T></Card>
           </ScrollView>
         )}
+        {rv && v.workbook?.mode === 'review' ? (
+          <ReviewSheet ctx={v.workbook} html={rv.html} out={rv.out} onClose={(saved) => {
+            setRv(null);
+            if (saved) { const w = v.workbook; frame.current?.contentWindow?.postMessage({ noon: 1, type: 'reviewed-ok' }, '*'); if (w?.mode === 'review') w.onDone?.(); setV(null); }
+          }} />
+        ) : null}
       </View>
     </Modal>
   );

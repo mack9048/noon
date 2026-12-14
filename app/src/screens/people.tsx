@@ -16,6 +16,7 @@ import { EnrollmentsPanel } from './enrollments';
 import { colors, fonts } from '@/theme/tokens';
 import { showPhone as showPhoneFmt } from '@/lib/validate';
 import { appendFile, pickImage } from '@/lib/pickImage';
+import { StudentWorkbooks } from './workbooks';
 
 const TEAL = '#0F766E';
 const INK = '#0F172A';
@@ -394,6 +395,7 @@ export function StudentProfileScreen() {
             {s.batches.length ? s.batches.map((b) => <Row key={b.id} gap={8}><Ionicons name="people-outline" size={16} color={TEAL} /><T>{b.name}</T></Row>) : <T v="small">Not in a batch yet. Add from Batches.</T>}
           </Box>
           <EnrollmentsPanel studentId={s.id} />
+          <View style={{ marginTop: 12 }}><StudentWorkbooks id={s.id} /></View>
         </View>
       ) : tab === 'payments' ? <Payments s={s} reload={reload} /> : (
         <InfoRows title="Parents app" sub="Parents use the student's login on their phone." rows={[

@@ -62,3 +62,10 @@ Not yet done / unverified: see final report.
 - Course items now have a `section` (textbook, workbook, audio, materials, test, activities, recordings) and a `folder` (Materials). Migration 003400.
 - Student: course → My Classroom (subjects) → section tiles → chapters (done/current/locked); Materials grouped by folder.
 - Builder: "Shows in" chips, folder field, PDF or HTML upload.
+
+## Interactive HTML workbooks (send → mark → growth)
+- Upload the school's review file (the one with the review bar) as a Workbook item. Noon reads the clean student workbook out of it, so students never receive the teacher's file.
+- Student: opens the workbook inside Noon; "Save a copy" became "Send to teacher". The workbook resumes from their last/reviewed copy.
+- Teacher: Student work → Workbooks → Review. The child's copy opens in the review file automatically; Save reviewed copy asks for marks, comment and redo.
+- Marks are stored per student + lesson workbook (not per file), so deleting and re-uploading a workbook keeps all results. Shown in the student's Performance and in the admin's student profile → Academic.
+- Backend: migration 003500, WorkbookController, Support/Workbook.php, test WorkbookTest. Needs server update 41.

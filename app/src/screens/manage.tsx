@@ -11,6 +11,7 @@ import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
 import { useManage } from '@/lib/manage';
+import { WorkbookReviewList } from './workbooks';
 import { confirmBox, say } from '@/lib/dialog';
 import { appendFile, pickImage } from '@/lib/pickImage';
 import { joinLiveCourse } from '@/lib/liveJoin';
@@ -134,10 +135,14 @@ function StudentWork({ courseId }: { courseId: number }) {
   const M = useManage();
   const { data, loading } = useApi<WorkRow[]>(`${M.api}/courses/${courseId}/work`);
   if (loading && !data) return <Loading />;
-  if (!data?.length) return <Empty text="No work handed in yet. Students attach their finished worksheet on the lesson page after class." />;
   return (
+    <View style={{ gap: 14 }}>
+      <T v="h3">Workbooks</T>
+      <WorkbookReviewList courseId={courseId} />
+      <T v="h3">Photos and PDFs</T>
+      {!data?.length ? <Empty text="No photos or PDFs handed in yet. Students attach their finished worksheet on the lesson page after class." /> : null}
     <View style={{ gap: 8 }}>
-      {data.map((w) => (
+      {(data ?? []).map((w) => (
         <Card key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.lav[0], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={/\.pdf$/i.test(w.name) ? 'document-text-outline' : 'image-outline'} size={20} color={colors.violet} /></View>
           <View style={{ flex: 1 }}>
@@ -147,6 +152,7 @@ function StudentWork({ courseId }: { courseId: number }) {
           <Button title="Open" kind="ghost" icon="open-outline" style={{ height: 40 }} onPress={() => Linking.openURL(w.url)} />
         </Card>
       ))}
+    </View>
     </View>
   );
 }

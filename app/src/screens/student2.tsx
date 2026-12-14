@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Grid, IconButton, IconTile, Row, Screen, T } from '@/components/ui';
 import { Tabs, demoNote } from '@/components/kit';
+import { WorkbookResults } from './workbooks';
 import { AppTile, DetailRows, G, HeroHeader, MiniStat, OverlapCard, Panel, Select, TileRows } from '@/components/kit2';
 import { BrandRow } from './home';
 import { CourseLogo } from '@/components/CourseLogo';
@@ -497,6 +498,7 @@ export function PerformanceScreen() {
           </Row>
         ))}
       </Panel>
+      <View style={{ marginTop: 12 }}><WorkbookResults url="/me/workbooks" title="Workbooks" /></View>
       <Panel title="Exam results">
         {p.exams.map(([g, title, sub, score]) => (
           <Row key={title} gap={12}>

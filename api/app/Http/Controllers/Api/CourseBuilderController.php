@@ -12,6 +12,7 @@ use App\Models\CourseSubject;
 use App\Models\User;
 use App\Support\LiveSchedule;
 use App\Support\Review;
+use App\Support\Workbook;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -639,10 +640,29 @@ class CourseBuilderController extends Controller
     public function open(Request $request, CourseItem $item)
     {
         abort_unless($item->kind === 'html' && $item->file_path, 404);
-        $this->assertCanOpen($request->user(), $item);
-        $path = URL::temporarySignedRoute('course-items.html', now()->addHours(3), ['id' => $item->id], absolute: false);
+        $user = $request->user();
+        $this->assertCanOpen($user, $item);
+        $params = ['id' => $item->id];
+        $course = $item->course;
+        $staff = $user->hasRole('super') || $course->teacher_id === $user->id || ($user->hasRole('admin') && $course->status === 'published');
+        $html = Storage::disk('local')->exists($item->file_path) ? Storage::disk('local')->get($item->file_path) : '';
+        $review = Workbook::isReviewFile($html);
+        $workbook = $review || str_contains($html, '<script id="saved" type="application/json">');
+        $mode = null;
+        if ($workbook && $staff) {
+            $mode = $review ? 'review' : null;
+            $params['m'] = $mode;
+        } elseif ($workbook) {
+            $mode = 'student';
+            $params['m'] = 'student';
+            if ($resume = WorkbookController::resumeFor($user->id, $item)) {
+                $params['s'] = $resume->id;
+            }
+        }
+        $params = array_filter($params, fn ($v) => $v !== null);
+        $path = URL::temporarySignedRoute('course-items.html', now()->addHours(3), $params, absolute: false);
 
-        return ['url' => rtrim(config('app.url'), '/').$path, 'title' => $item->title];
+        return ['url' => rtrim(config('app.url'), '/').$path, 'title' => $item->title, 'workbook' => $mode === 'student' ? 'student' : ($mode === 'review' ? 'staff' : null)];
     }
 
     /** A lesson's PDF file through the API (so the app can draw its pages, e.g. in a live class). */
@@ -681,12 +701,28 @@ class CourseBuilderController extends Controller
     }
 
     /** The HTML itself (signed link only), locked in a sandbox like the HTML games. */
-    public function html(int $id)
+    public function html(Request $request, int $id)
     {
         $item = CourseItem::findOrFail($id);
         abort_unless($item->file_path && Storage::disk('local')->exists($item->file_path), 404);
+        $html = Storage::disk('local')->get($item->file_path);
+        $mode = $request->query('m');
+        if ($mode === 'student') {
+            // Students get the clean workbook (never the teacher's review file); it resumes from their latest copy.
+            $html = Workbook::isReviewFile($html) ? Workbook::cleanCopy($html) : $html;
+            if ($sid = $request->query('s')) {
+                $sub = DB::table('workbook_submissions')->where('id', $sid)->first();
+                $p = $sub ? ($sub->reviewed_path ?: $sub->file_path) : null;
+                if ($p && Storage::disk('local')->exists($p)) {
+                    $html = Storage::disk('local')->get($p);
+                }
+            }
+            $html = Workbook::withBridge($html, 'student');
+        } elseif ($mode === 'review') {
+            $html = Workbook::withBridge($html, 'review');
+        }
 
-        return response(Storage::disk('local')->get($item->file_path), 200, [
+        return response($html, 200, [
             'Content-Type' => 'text/html; charset=utf-8',
             'Content-Security-Policy' => 'sandbox allow-scripts allow-pointer-lock allow-modals allow-forms',
             'X-Content-Type-Options' => 'nosniff',

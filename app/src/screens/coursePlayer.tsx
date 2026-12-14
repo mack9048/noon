@@ -14,7 +14,7 @@ import { useLayout } from '@/lib/useLayout';
 import { PdfViewer } from '@/components/PdfViewer';
 import type { CourseDetail, CourseItem, CourseLessonRow } from '@/lib/types';
 import { colors, fonts } from '@/theme/tokens';
-import { ContentViewerHost, openContent } from './courseBuilder';
+import { ContentViewerHost, openContent, useStudentWorkbook } from './courseBuilder';
 import { setNooniContext } from '@/lib/nooni';
 
 const web = Platform.OS === 'web';
@@ -344,10 +344,14 @@ function Watermark({ text }: { text: string }) {
 /** Plays one piece of content inside the page. */
 function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: string; onEnded: () => void }) {
   const [html, setHtml] = useState<string | null>(null);
+  const [isWb, setIsWb] = useState(false);
+  const wbFrame = useRef<any>(null);
+  useStudentWorkbook(wbFrame, item.id, isWb);
   const [err, setErr] = useState('');
   useEffect(() => {
     if (item.kind !== 'html') return;
-    api.get<{ url: string }>(`/course-items/${item.id}/open`).then((r) => setHtml(r.url)).catch((e) => setErr(errText(e, 'This lesson can not be opened right now.')));
+    setIsWb(false);
+    api.get<{ url: string; workbook?: string | null }>(`/course-items/${item.id}/open`).then((r) => { setHtml(r.url); setIsWb(r.workbook === 'student'); }).catch((e) => setErr(errText(e, 'This lesson can not be opened right now.')));
   }, [item.id, item.kind]);
   const box = useRef<any>(null);
   const goFull = () => { const n = box.current; const f = n?.requestFullscreen ?? n?.webkitRequestFullscreen; if (f) f.call(n); };
@@ -407,7 +411,7 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
       <View ref={box} style={fit}>
         {html ? fullBtn : null}
         {html ? el('iframe', {
-          src: html, title: cleanTitle(item.title),
+          ref: wbFrame, src: html, title: cleanTitle(item.title),
           // No allow-same-origin: the page gets its own blank origin and can't touch the app or its login.
           sandbox: 'allow-scripts allow-pointer-lock allow-modals allow-forms', allow: 'autoplay; fullscreen', allowFullScreen: true, style: { ...fill, background: '#FFF' },
         }) : err ? <T style={{ margin: 20, color: colors.red }}>{err}</T> : <Loading />}
