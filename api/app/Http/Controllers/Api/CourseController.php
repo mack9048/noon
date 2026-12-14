@@ -309,8 +309,19 @@ class CourseController extends Controller
         $q = $request->boolean('deleted') ? Course::onlyTrashed()->latest('deleted_at') : Course::latest();
 
         return $q->with([...self::WITH, 'madrasa'])->get()->map(fn (Course $c) => $c->toApp() + [
-            'institution' => $c->madrasa?->name, 'deleted_at' => $c->deleted_at?->toIso8601String(),
+            'institution' => $c->madrasa?->name, 'deleted_at' => $c->deleted_at?->toIso8601String(), 'folder' => $c->folder,
         ]);
+    }
+
+    /** PUT /super/courses/{id}/folder — put a course in a folder (empty name: no folder). */
+    public function superFolder(Request $request, int $id)
+    {
+        $course = Course::withTrashed()->findOrFail($id);
+        $data = $request->validate(['folder' => ['nullable', 'string', 'max:60']]);
+        $name = trim(preg_replace('/\s+/', ' ', (string) ($data['folder'] ?? '')));
+        $course->forceFill(['folder' => $name === '' ? null : $name])->save();
+
+        return ['id' => $course->id, 'folder' => $course->folder];
     }
 
     /** Move a deleted course back out of the bin (it comes back as a draft). */

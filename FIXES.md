@@ -74,3 +74,7 @@ Not yet done / unverified: see final report.
 - Classroom: name + class, Live Now/Join bar (or Continue with progress), MY SUBJECTS tiles (course subjects, madrasa subjects, Puzzle, Report).
 - Subject: Live Class bar, Textbook, Workbook, Audio Book, Materials, Class Test, Activities, Recordings.
 - Section: chapters done ✓ / current ▶ / locked 🔒 (open one after another); Materials by folder; workbook marks shown.
+
+## Course folders (super admin Content)
+- Content → Courses: "Add to folder" on each course card; folders show first as folder cards, open one to see its courses. Migration 003600 (courses.folder). Needs server update 42.
+- Bottom menu: subject/section pages and the course player light up Classroom.
