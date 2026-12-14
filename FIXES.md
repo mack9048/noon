@@ -69,3 +69,8 @@ Not yet done / unverified: see final report.
 - Teacher: Student work → Workbooks → Review. The child's copy opens in the review file automatically; Save reviewed copy asks for marks, comment and redo.
 - Marks are stored per student + lesson workbook (not per file), so deleting and re-uploading a workbook keeps all results. Shown in the student's Performance and in the admin's student profile → Academic.
 - Backend: migration 003500, WorkbookController, Support/Workbook.php, test WorkbookTest. Needs server update 41.
+
+## Classroom page rebuilt to the 3-screen design
+- Classroom: name + class, Live Now/Join bar (or Continue with progress), MY SUBJECTS tiles (course subjects, madrasa subjects, Puzzle, Report).
+- Subject: Live Class bar, Textbook, Workbook, Audio Book, Materials, Class Test, Activities, Recordings.
+- Section: chapters done ✓ / current ▶ / locked 🔒 (open one after another); Materials by folder; workbook marks shown.

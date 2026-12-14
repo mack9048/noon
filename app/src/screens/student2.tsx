@@ -8,6 +8,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Grid, IconButton, IconTile, Row, Screen, T } from '@/components/ui';
 import { Tabs, demoNote } from '@/components/kit';
 import { WorkbookResults } from './workbooks';
+import { LiveBar, SubjectTiles, pale, subjectGrad } from './subjects';
+import { Loading } from '@/components/ui';
 import { AppTile, DetailRows, G, HeroHeader, MiniStat, OverlapCard, Panel, Select, TileRows } from '@/components/kit2';
 import { BrandRow } from './home';
 import { CourseLogo } from '@/components/CourseLogo';
@@ -62,58 +64,6 @@ function ClassTiles({ space, lesson }: { space: LearnSpace | null; lesson?: numb
   );
 }
 
-/** The course's own lessons (player order) with Upcoming / Done tabs; a lesson opens in the course player. */
-function CourseLessonsBlock({ course, subjects, onPickSubject, nextId }: { course: Course; subjects: LearnSpace[]; onPickSubject: (s: LearnSpace) => void; nextId?: number }) {
-  const base = useBase();
-  const detail = useApi<CourseDetail>(`/courses/${course.id}`);
-  const [tab, setTab] = useState<'up' | 'done'>('up');
-  const c = detail.data;
-  const subs = c?.subjects ?? [];
-  const lessons: CourseLessonRow[] = c?.lessons ?? [];
-  const ordered = [...lessons.filter((l) => !l.subject_id || !subs.some((x) => x.id === l.subject_id)), ...subs.flatMap((x) => lessons.filter((l) => l.subject_id === x.id))];
-  const isDone = (l: CourseLessonRow) => l.items.length > 0 && l.items.every((i) => i.done);
-  const up = ordered.filter((l) => !isDone(l));
-  const done = ordered.filter(isDone).reverse();
-  const list = tab === 'up' ? up : done;
-  const subjectOf = (l: CourseLessonRow) => subs.find((x) => x.id === l.subject_id)?.title ?? course.category;
-  return (
-    <View style={{ marginTop: 18 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T v="h2">Lessons</T>
-        <Select compact label={undefined} value="my-course" options={[{ key: 'my-course', label: course.title }, ...subjects.map((x) => ({ key: x.key, label: x.title }))]}
-          onChange={(k) => { const x = subjects.find((y) => y.key === k); if (x) onPickSubject(x); }} />
-      </Row>
-      <Tabs value={tab} onChange={setTab} options={[{ key: 'up', label: `Upcoming · ${up.length}` }, { key: 'done', label: `Done · ${done.length}` }]} />
-      <View style={{ gap: 8 }}>
-        {detail.loading && !c ? <T v="small" style={{ padding: 16, textAlign: 'center' }}>Loading lessons…</T> : null}
-        {list.map((l, i) => {
-          const t = LESSON_TINTS[i % 5];
-          // The same lesson as the "Up next" card (the first unfinished one if that is not known).
-          const current = tab === 'up' && (nextId && up.some((x) => x.id === nextId) ? l.id === nextId : i === 0);
-          const n = ordered.indexOf(l) + 1;
-          const doneItems = l.items.filter((x) => x.done).length;
-          return (
-            <Pressable key={l.id} accessibilityRole="button" accessibilityLabel={`Lesson ${n}: ${l.title}`} onPress={() => router.push(`${base}/courses/${course.id}/play?lesson=${l.id}` as any)}
-              style={{ minHeight: 58, borderRadius: 18, backgroundColor: t[0], borderWidth: 1.5, borderColor: current ? colors.violet : t[1], flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 12 }}>
-              <T v="small" numberOfLines={1} style={{ width: 108, fontSize: 11 }}>{subjectOf(l)} · lesson {pad(n)}</T>
-              <View style={{ flex: 1 }}>
-                <T v="h3" numberOfLines={1}>{l.title}</T>
-                {tab === 'up' && l.items.length ? <T v="small" style={{ fontSize: 11 }}>{doneItems ? `${doneItems}/${l.items.length} done` : `${l.items.length} item${l.items.length === 1 ? '' : 's'}`}{l.duration ? ` · ${l.duration}` : ''}</T> : null}
-              </View>
-              <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === 'done' ? colors.mint[0] : current ? '#E6E0FF' : colors.butter[0] }}>
-                {tab === 'done' ? <Ionicons name="checkmark" size={14} color={colors.mint[1]} />
-                  : current ? <Ionicons name="play" size={12} color={colors.violet} />
-                  : <View style={{ width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.butter[1] }} />}
-              </View>
-            </Pressable>
-          );
-        })}
-        {c && !list.length ? <T v="small" style={{ padding: 16, textAlign: 'center' }}>{tab === 'up' ? (lessons.length ? 'All lessons done. MashaAllah!' : 'Lessons coming soon.') : 'No lessons done yet.'}</T> : null}
-      </View>
-    </View>
-  );
-}
-
 /** Lessons of the picked subject with Upcoming / Done tabs. */
 function LessonsBlock({ subjects, selected, onSelect, detail, doneFirst, course, onPickCourse }: {
   subjects: LearnSpace[]; selected: LearnSpace | null; onSelect: (s: LearnSpace) => void; detail?: LearnDetail; doneFirst?: boolean;
@@ -161,6 +111,12 @@ function LessonsBlock({ subjects, selected, onSelect, detail, doneFirst, course,
   );
 }
 
+/** Subject tiles of the course (or only the extra tiles when there is no course to show). */
+function SubjectTilesOrEmpty({ c, extra }: { c: CourseDetail | null; extra: React.ReactNode[] }) {
+  if (c) return <SubjectTiles c={c} extra={extra} />;
+  return <Grid cols={{ phone: 2, tablet: 3, desktop: 4 }} gap={12}>{extra}</Grid>;
+}
+
 /* ---------- My Classroom ---------- */
 export function ClassroomScreen() {
   const base = useBase();
@@ -173,8 +129,6 @@ export function ClassroomScreen() {
   const mine = useApi<Course[]>('/courses?scope=mine');
   const [courseId, setCourseId] = useState<number | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
-  // Lessons list: the student's course by default; the dropdown can switch to a Madrasa Support subject.
-  const [showCourse, setShowCourse] = useState(true);
   // Up next: where the student stopped (last course worked on, or the one picked with the switcher).
   const cont = useApi<ContinueInfo>(courseId ? `/courses/continue?course=${courseId}` : '/courses/continue');
   // No course yet: the server sends an empty answer, so only trust it when it names a course.
@@ -185,6 +139,7 @@ export function ClassroomScreen() {
   const next = contData && contData.course.id === course?.id ? contData : null;
   const noCourse = !mine.loading && !mine.error && !mine.data?.length;
   const courseDetail = useApi<LearnDetail>(course && !next ? `/learn/course/${course.id}` : null);
+  const cdet = useApi<CourseDetail>(course && course.format !== 'live' ? `/courses/${course.id}` : null);
   const current = course ? courseDetail.data?.syllabus.find((l) => !l.done) : detail.data?.syllabus.find((l) => !l.done);
   const name = course ? course.title : selected?.title ?? CLASSROOM_INFO.live.subject;
   const teacher = course?.teacher_name ?? '';
@@ -209,49 +164,73 @@ export function ClassroomScreen() {
   return (
     <Screen bar={false}>
       <BrandRow base={base} title="Classroom" />
-      <T style={{ marginTop: 8, fontFamily: fonts.medium, color: colors.muted }}>{roomLine}</T>
+
+      {/* The learner: avatar, name, class and madrasa. */}
+      <Row gap={14} style={{ marginTop: 6 }}>
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.mint[0], alignItems: 'center', justifyContent: 'center' }}>
+          <T style={{ fontFamily: fonts.fun, fontSize: 28, color: colors.mint[1] }}>{(user?.name ?? 'A')[0]}</T>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 26, color: colors.ink }}>{splitName(user?.name).first || 'My classroom'}</T>
+          <T numberOfLines={1} style={{ color: colors.muted }}>{[user?.class_label ? `Class ${user.class_label}` : null, user?.tenant_name].filter(Boolean).join(' | ') || roomLine}</T>
+        </View>
+      </Row>
 
       <MeetingBanner />
       {noCourse ? <ChooseCourse /> : null}
-      {/* Current lesson of the course the student bought; its logo on the right (tap to switch course). */}
-      {noCourse ? null : <LinearGradient colors={['#5B43E0', '#9B7BE8', '#D59BE0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 10, borderRadius: 30, padding: 18, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ position: 'absolute', right: -60, top: -40, width: 230, height: 230, borderRadius: 115, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T style={{ color: '#EDE7FF', fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.5 }}>{liveCourse ? (liveNext?.state === 'live' ? '● LIVE NOW' : 'NEXT LIVE CLASS') : next ? (next.finished ? 'ALL LESSONS DONE' : next.done ? 'UP NEXT' : 'START HERE') : 'CURRENT LESSON'}</T>
-          <T style={{ color: '#EDE7FF', marginTop: 6 }} numberOfLines={1}>{lessonLine}</T>
-          <T style={{ color: '#FFF', fontFamily: fonts.fun, fontSize: 30, lineHeight: 38 }} numberOfLines={2}>{heroTitle}</T>
-          {!liveCourse && next?.item ? <T style={{ color: '#EDE7FF', marginTop: 2 }} numberOfLines={1}><Ionicons name="play" size={12} color="#EDE7FF" /> {kindLabel(next.item.kind)} · {next.item.title}</T> : null}
-          {liveCourse ? <T style={{ color: '#EDE7FF', marginTop: 2 }} numberOfLines={1}>{course?.live_summary ?? ''}{next?.attended ? ` · ${next.attended} attended` : ''}</T> : next && next.total ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, maxWidth: 260 }}>
-              <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}>
-                <View style={{ width: `${Math.round((next.done / next.total) * 100)}%`, height: 6, backgroundColor: '#FFF' }} />
-              </View>
-              <T style={{ color: '#FFF', fontSize: 12, fontFamily: fonts.semibold }}>{next.done}/{next.total}</T>
+      {/* Live now: Join. Otherwise what is left to watch: Continue. */}
+      {noCourse || !course ? null : liveCourse && liveNext?.state === 'live' ? (
+        <View style={{ marginTop: 14 }}><LiveBar label="Live Now" onPress={play} /></View>
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel={next?.finished ? 'Review the course' : 'Continue learning'} onPress={play}
+          style={{ marginTop: 14, borderRadius: 24, overflow: 'hidden' }}>
+          <LinearGradient colors={['#5B43E0', '#9B7BE8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 12, paddingLeft: 12, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${course.title}. Change course`} onPress={() => (mine.data?.length ? setPickOpen(true) : router.push(`${base}/courses` as any))}
+              style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <CourseLogo title={course.title} logo={course.logo_url} category={course.category} size={50} />
+              {(mine.data?.length ?? 0) > 1 ? <View style={{ position: 'absolute', right: 2, bottom: 2, width: 18, height: 18, borderRadius: 9, backgroundColor: '#EEF3F5', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="swap-horizontal" size={11} color={colors.ink} /></View> : null}
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T numberOfLines={1} style={{ color: '#EDE7FF', fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.5 }}>{liveCourse ? (liveNext ? 'NEXT LIVE CLASS' : course.title.toUpperCase()) : next?.finished ? 'ALL LESSONS DONE' : next?.done ? 'CONTINUE' : 'START HERE'} · {lessonLine}</T>
+              <T numberOfLines={1} style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 18 }}>{heroTitle}</T>
+              {!liveCourse && next && next.total ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, maxWidth: 260 }}>
+                  <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}><View style={{ width: `${Math.round((next.done / next.total) * 100)}%`, height: 5, backgroundColor: '#FFF' }} /></View>
+                  <T style={{ color: '#FFF', fontSize: 11, fontFamily: fonts.semibold }}>{next.done}/{next.total}</T>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-          {liveWhen ? <T style={{ color: '#FFE6F6', fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 }} numberOfLines={1}>● {liveWhen}{course?.teacher_name ? ` · ${course.teacher_name}` : ''}</T> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel={liveCourse ? (liveNext?.state === 'live' ? 'Join live class' : 'See timetable') : next ? (next.finished ? 'Review the course' : 'Continue lesson') : 'Join class'} onPress={play}
-            style={{ marginTop: 12, alignSelf: 'flex-start', backgroundColor: '#FFF', borderRadius: 24, height: 48, paddingLeft: 6, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#5B36C9', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={liveCourse ? 'videocam' : next ? (next.finished ? 'refresh' : 'play') : 'videocam'} size={16} color="#FFF" /></View>
-            <T style={{ fontFamily: fonts.fun, fontSize: 17, color: '#46308A' }}>{liveCourse ? (liveNext?.state === 'live' ? 'Join live' : 'Timetable') : next ? (next.finished ? 'Review' : next.done ? 'Continue' : 'Start') : 'Join Class'}</T>
-          </Pressable>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={course ? `${course.title}. Change course` : 'Get a course'}
-          onPress={() => (mine.data?.length ? setPickOpen(true) : router.push(`${base}/courses` as any))}
-          style={{ width: 128, height: 128, borderRadius: 26, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
-          {course ? <CourseLogo title={course.title} logo={course.logo_url} category={course.category} size={116} />
-            : <View style={{ alignItems: 'center', gap: 6 }}><Ionicons name="add-circle-outline" size={34} color={colors.violet} /><T style={{ color: colors.violet, fontFamily: fonts.semibold, fontSize: 12, textAlign: 'center' }}>Get a course</T></View>}
-          {(mine.data?.length ?? 0) > 1 ? (
-            <View style={{ position: 'absolute', right: 6, bottom: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: '#EEF3F5', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="swap-horizontal" size={13} color={colors.ink} /></View>
-          ) : null}
+            <View style={{ height: 44, borderRadius: 22, backgroundColor: '#FFF', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name={liveCourse ? 'calendar' : next?.finished ? 'refresh' : 'play'} size={16} color="#5B36C9" />
+              <T style={{ fontFamily: fonts.semibold, color: '#46308A' }}>{liveCourse ? 'Timetable' : next?.finished ? 'Review' : next?.done ? 'Continue' : 'Start'}</T>
+            </View>
+          </LinearGradient>
         </Pressable>
-      </LinearGradient>}
+      )}
+
+      {/* My Subjects: the course's subjects, then the madrasa's own subjects, Puzzle and Report. */}
+      {noCourse && !subjects.length ? null : (
+        <View style={{ marginTop: 20, gap: 12 }}>
+          <T style={{ fontFamily: fonts.semibold, fontSize: 18, letterSpacing: 1.5, textAlign: 'center', color: colors.ink }}>MY SUBJECTS</T>
+          {course && !cdet.data && cdet.loading ? <Loading /> : (
+            <SubjectTilesOrEmpty c={course && !liveCourse ? cdet.data ?? null : null} extra={[
+              ...subjects.map((sp, i) => {
+                const g = subjectGrad(sp.title, i + 3);
+                return <AppTile key={sp.key} label={sp.title} icon="book" g={g} tint={pale(g)} height={130} onPress={() => { select(sp); router.push(`${base}/learn/materials?space=${sp.key}` as any); }} />;
+              }),
+              <AppTile key="puzzle" label="Puzzle" icon="extension-puzzle" g={G.green} tint={pale(G.green)} height={130} onPress={() => router.push(`${base}/games` as any)} />,
+              <AppTile key="report" label="Report" icon="bar-chart" g={G.blue} tint={pale(G.blue)} height={130} onPress={() => router.push(`${base}/performance` as any)} />,
+            ]} />
+          )}
+        </View>
+      )}
+
       <Modal visible={pickOpen} transparent animationType="fade" onRequestClose={() => setPickOpen(false)}>
         <Pressable accessibilityLabel="Close" onPress={() => setPickOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(11,42,53,0.42)', justifyContent: 'center', padding: 24 }}>
           <View style={{ backgroundColor: colors.bg, borderRadius: 26, padding: 14, gap: 8, width: '100%', maxWidth: 440, alignSelf: 'center' }}>
             <T v="h3" style={{ marginBottom: 4 }}>My courses</T>
             {(mine.data ?? []).map((c) => (
-              <Pressable key={c.id} accessibilityRole="button" onPress={() => { setCourseId(c.id); setShowCourse(true); setPickOpen(false); }}
+              <Pressable key={c.id} accessibilityRole="button" onPress={() => { setCourseId(c.id); setPickOpen(false); }}
                 style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: c.id === course?.id ? colors.violet : 'transparent' }}>
                 <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><CourseLogo title={c.title} logo={c.logo_url} size={46} /></View>
                 <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>{c.title}</T><T v="small">{c.teacher_name ?? c.category}{c.progress != null ? ` · ${c.progress}% done` : ''}</T></View>
@@ -265,13 +244,6 @@ export function ClassroomScreen() {
         </Pressable>
       </Modal>
 
-      <View style={{ marginTop: 14 }}><ClassTiles space={selected} /></View>
-      {course && showCourse && !liveCourse ? (
-        <CourseLessonsBlock course={course} nextId={next?.lesson?.id} subjects={subjects} onPickSubject={(sub) => { setShowCourse(false); select(sub); }} />
-      ) : (
-        <LessonsBlock subjects={subjects} selected={selected} onSelect={select} detail={detail.data}
-          course={course} onPickCourse={() => setShowCourse(true)} />
-      )}
     </Screen>
   );
 }
