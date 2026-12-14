@@ -79,15 +79,21 @@ function UserList({ rows, showTenant }: { rows: UserRow[]; showTenant: boolean }
     <View style={{ gap: 8 }}>
       <SetPasswordModal person={pick} scope="super" onClose={() => setPick(null)} />
       {rows.map((u, i) => (
-        <ListRow key={u.id} left={<Avatar name={u.name} size={44} tint={TINTS[i % 4]} />}
-          title={u.name}
-          sub={[ROLE_LABEL[u.role], u.login, u.parent ? `Parent: ${u.parent.name}${u.parent.phone ? ` · ${u.parent.phone}` : ''}` : null, showTenant ? u.tenant_name : null, (flip[u.id] ?? u.blocked) ? 'Blocked' : null, u.role === 'guest' ? [u.phone, u.age ? `Age ${u.age}` : null, u.created_at ? `Joined ${u.created_at.slice(0, 10)}` : null].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}
-          right={<Row gap={6}>
+        <View key={u.id} style={{ borderRadius: 22, backgroundColor: '#FFF', borderWidth: 1.5, borderColor: colors.line, padding: 12, gap: 10 }}>
+          <Row gap={12} style={{ alignItems: 'center' }}>
+            <Avatar name={u.name} size={44} tint={TINTS[i % 4]} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{u.name}</T>
+              <T v="small" numberOfLines={3}>{[ROLE_LABEL[u.role], u.login, u.parent ? `Parent: ${u.parent.name}${u.parent.phone ? ` · ${u.parent.phone}` : ''}` : null, showTenant ? u.tenant_name : null, (flip[u.id] ?? u.blocked) ? 'Blocked' : null, u.role === 'guest' ? [u.phone, u.age ? `Age ${u.age}` : null, u.created_at ? `Joined ${u.created_at.slice(0, 10)}` : null].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</T>
+            </View>
+          </Row>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             <SmallButton title="Password" onPress={() => setPick(u)} />
             <SmallButton title={(flip[u.id] ?? u.blocked) ? 'Unblock' : 'Block'} onPress={() => toggle(u)} />
             <SmallButton title="Remove" onPress={() => drop(u)} />
             <SmallButton title={busyId === u.id ? 'Opening…' : 'Log in as'} filled tint={colors.violet} disabled={busyId !== null || (flip[u.id] ?? u.blocked)} onPress={() => go(u)} />
-          </Row>} />
+          </View>
+        </View>
       ))}
     </View>
   );
