@@ -38,7 +38,10 @@ export function AppShell({ items }: { items: NavItem[] }) {
   React.useEffect(() => setSheetFor(null), [path]);
 
   // Only the most specific matching item is highlighted (so "Courses" never lights up together with "More").
-  const score = (it: NavItem) => Math.max(-1, ...[it.href, ...(it.match ?? [])].map((p) => (/^\/[a-z]+$/.test(p) ? (path === p ? p.length : -1) : path === p || path.startsWith(p + '/') ? p.length : -1)));
+  // A "*" in a match stands for one path part (e.g. a course id): /student/courses/*/subject.
+  const wild = (p: string) => new RegExp(`^${p.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}(/|$)`);
+  const score = (it: NavItem) => Math.max(-1, ...[it.href, ...(it.match ?? [])].map((p) => (p.includes('*') ? (wild(p).test(path) ? p.length + 100 : -1)
+    : /^\/[a-z]+$/.test(p) ? (path === p ? p.length : -1) : path === p || path.startsWith(p + '/') ? p.length : -1)));
   const best = Math.max(...items.map(score));
   const isActive = (it: NavItem) => best >= 0 && score(it) === best;
 
