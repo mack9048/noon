@@ -172,6 +172,8 @@ class CourseBuilderController extends Controller
             'course_id' => $i->course_id,
             'lesson_id' => $i->course_lesson_id,
             'kind' => $i->kind,
+            'section' => $i->section ?? CourseItem::defaultSection($i->kind),
+            'folder' => $i->folder,
             'title' => $i->title,
             'meta' => $i->meta ?? ($i->starts_at ? 'Live · '.$i->starts_at->format('D, j M g:i A') : null),
             'url' => $i->kind === 'html' ? null : $i->url,
@@ -392,6 +394,8 @@ class CourseBuilderController extends Controller
         $rules = [
             'title' => [$item ? 'sometimes' : 'required', 'string', 'max:160'],
             'meta' => ['nullable', 'string', 'max:160'],
+            'section' => ['nullable', Rule::in(CourseItem::SECTIONS)],
+            'folder' => ['nullable', 'string', 'max:80'],
             // Only web links: stops javascript: and other unsafe links opening in the app.
             'url' => ['nullable', 'string', 'max:500', 'url:http,https'],
             'starts_at' => ['nullable', 'date'],

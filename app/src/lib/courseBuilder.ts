@@ -6,7 +6,7 @@ import type { ContentKind } from '@/theme/tokens';
 
 export type BItem = {
   review_state?: 'new' | 'delete' | null; replaces_id?: number | null;
-  id: number; course_id: number; lesson_id: number | null; kind: ContentKind; title: string; meta?: string | null;
+  id: number; course_id: number; lesson_id: number | null; kind: ContentKind; section?: string; folder?: string | null; title: string; meta?: string | null;
   url?: string | null; body?: string | null; has_file?: boolean; file_size?: number | null; starts_at?: string | null; done?: boolean; thumbnail_url?: string | null;
 };
 export type ReviewState = 'new' | 'delete' | null;
@@ -42,15 +42,28 @@ export const KINDS: { kind: ContentKind; label: string; hint: string; accept?: s
   { kind: 'link', label: 'Link', hint: 'Any web page.', link: true },
   { kind: 'live', label: 'Live class', hint: 'Date, time and the meeting link (Google Meet, Zoom…).', link: true },
 ];
+/** Where a subject's content shows for students. */
+export const SECTIONS: { key: string; label: string; icon: string; tint: 'lav' | 'butter' | 'pink' | 'mint' | 'sky' | 'peach' }[] = [
+  { key: 'textbook', label: 'Textbook', icon: 'book', tint: 'lav' },
+  { key: 'workbook', label: 'Workbook', icon: 'pencil', tint: 'butter' },
+  { key: 'audio', label: 'Audio Book', icon: 'headset', tint: 'pink' },
+  { key: 'materials', label: 'Materials', icon: 'folder', tint: 'mint' },
+  { key: 'test', label: 'Class Test', icon: 'checkmark-circle', tint: 'lav' },
+  { key: 'activities', label: 'Activities', icon: 'game-controller', tint: 'sky' },
+  { key: 'recordings', label: 'Recordings', icon: 'videocam', tint: 'pink' },
+];
+export const defaultSection = (kind: string) => (kind === 'video' ? 'recordings' : kind === 'audio' ? 'audio' : kind === 'test' ? 'test' : kind === 'html' ? 'activities' : 'materials');
 export const kindLabel = (k: ContentKind) => KINDS.find((x) => x.kind === k)?.label ?? (k === 'test' ? 'Quiz' : k);
 
 export const fileSize = (n?: number | null) => (!n ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** Add a content item to a lesson (id null) or update one; the file is optional. */
-export async function saveItem(lessonId: number, itemId: number | null, fields: { kind: ContentKind; title: string; url?: string; body?: string; starts_at?: string | null; meta?: string }, file?: Picked | null, apiBase = '/super/manage') {
+export async function saveItem(lessonId: number, itemId: number | null, fields: { kind: ContentKind; title: string; section?: string; folder?: string; url?: string; body?: string; starts_at?: string | null; meta?: string }, file?: Picked | null, apiBase = '/super/manage') {
   const fd = new FormData();
   if (!itemId) fd.append('kind', fields.kind);
   fd.append('title', fields.title);
+  if (fields.section) fd.append('section', fields.section);
+  if (fields.folder !== undefined) fd.append('folder', fields.folder);
   if (fields.url !== undefined && fields.url !== '') fd.append('url', fields.url);
   if (fields.body !== undefined && fields.body !== '') fd.append('body', fields.body);
   if (fields.starts_at) fd.append('starts_at', fields.starts_at);

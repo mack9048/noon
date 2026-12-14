@@ -15,7 +15,7 @@ import { demoNote, Tag } from '@/components/kit';
 import { BottomActions, ChoiceChips, DateInput, Input, Panel, Select, TileRows } from '@/components/kit2';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { BCourse, BItem, BLesson, BSubject, Category, fileSize, KINDS, kindLabel, LessonDetail, LiveSlot, moved, Picked, saveItem } from '@/lib/courseBuilder';
+import { BCourse, BItem, BLesson, BSubject, Category, defaultSection, fileSize, KINDS, kindLabel, SECTIONS, LessonDetail, LiveSlot, moved, Picked, saveItem } from '@/lib/courseBuilder';
 import { colors, contentType, fonts, type ContentKind } from '@/theme/tokens';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -552,11 +552,16 @@ function ItemSheet({ lessonId, kind, item, onClose, onSaved }: { lessonId: numbe
   const [time, setTime] = useState(start ? `${pad(start.getHours())}:${pad(start.getMinutes())}` : '');
   const [file, setFile] = useState<Picked | null>(null);
   const [src, setSrc] = useState<'file' | 'link' | 'code'>(info.file ? 'file' : kind === 'note' ? 'code' : 'link');
+  const [section, setSection] = useState<string>(item?.section ?? defaultSection(kind));
+  const [folder, setFolder] = useState(item?.folder ?? '');
+  // A textbook, workbook or any material can be a PDF or an interactive HTML page.
+  const [asHtml, setAsHtml] = useState(kind === 'html');
+  const effKind: ContentKind = !item && (kind === 'pdf' || kind === 'html') ? (asHtml ? 'html' : 'pdf') : kind;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const pick = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: info.accept ?? '*/*', copyToCacheDirectory: true });
+    const r = await DocumentPicker.getDocumentAsync({ type: (KINDS.find((k) => k.kind === effKind) ?? info).accept ?? '*/*', copyToCacheDirectory: true });
     const f = r.canceled ? null : r.assets?.[0];
     if (!f) return;
     setFile(f as any);
@@ -573,7 +578,7 @@ function ItemSheet({ lessonId, kind, item, onClose, onSaved }: { lessonId: numbe
     setBusy(true); setErr('');
     try {
       await saveItem(lessonId, item?.id ?? null, {
-        kind, title: title.trim(),
+        kind: effKind, title: title.trim(), section: kind === 'live' ? undefined : section, folder: section === 'materials' ? folder.trim() : '',
         url: src === 'link' ? url.trim() : undefined,
         body: src === 'code' ? body : undefined,
         starts_at: kind === 'live' ? new Date(`${date}T${time}`).toISOString() : undefined,
@@ -583,15 +588,23 @@ function ItemSheet({ lessonId, kind, item, onClose, onSaved }: { lessonId: numbe
     } catch (e) { setErr(errText(e, 'Could not save.')); } finally { setBusy(false); }
   };
   const sources: { key: 'file' | 'link' | 'code'; label: string }[] = [
-    ...(info.file ? [{ key: 'file' as const, label: kind === 'html' ? 'Upload .html file' : 'Upload file' }] : []),
-    ...(kind === 'html' ? [{ key: 'code' as const, label: 'Paste HTML code' }] : []),
-    ...(info.link && kind !== 'live' && info.file ? [{ key: 'link' as const, label: 'Paste a link' }] : []),
+    ...(info.file ? [{ key: 'file' as const, label: effKind === 'html' ? 'Upload .html file' : 'Upload file' }] : []),
+    ...(effKind === 'html' ? [{ key: 'code' as const, label: 'Paste HTML code' }] : []),
+    ...(info.link && kind !== 'live' && info.file && effKind !== 'html' ? [{ key: 'link' as const, label: 'Paste a link' }] : []),
   ];
 
   return (
     <Sheet title={`${item ? 'Edit' : 'Add'} ${info.label.toLowerCase()}`} onClose={onClose}>
       <Row gap={10}><TypeIcon kind={kind} size={40} /><T v="small" style={{ flex: 1 }}>{info.hint}</T></Row>
       <Input label="Title" value={title} onChangeText={setTitle} placeholder={kind === 'audio' ? 'eg. Listen and repeat: ba, ta, tha' : 'Title students see'} />
+      {kind !== 'live' ? (
+        <>
+          <T v="label">SHOWS IN</T>
+          <ChoiceChips value={section} onChange={setSection} options={SECTIONS.map((x) => ({ key: x.key, label: x.label }))} />
+          {section === 'materials' ? <Input label="Folder (optional)" value={folder} onChangeText={setFolder} placeholder="eg. Stories, Charts, Practice sheets" /> : null}
+        </>
+      ) : null}
+      {!item && (kind === 'pdf' || kind === 'html') ? <ChoiceChips value={asHtml ? 'html' : 'pdf'} onChange={(v) => { setAsHtml(v === 'html'); setSrc('file'); }} options={[{ key: 'pdf', label: 'PDF' }, { key: 'html', label: 'HTML (interactive)' }]} /> : null}
       {sources.length > 1 ? <ChoiceChips value={src} onChange={setSrc} options={sources} /> : null}
       {src === 'file' && info.file ? (
         <Pressable accessibilityRole="button" onPress={pick} style={{ minHeight: 64, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.teal, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>

@@ -14,6 +14,7 @@ import { useBase } from '@/lib/useBase';
 import { useLayout } from '@/lib/useLayout';
 import { setLearnSpace, useLearnSpaces } from '@/lib/learnSpace';
 import { LearnTiles } from './learnspace';
+import { SubjectGrid } from './subjects';
 import { ContentViewerHost, openContent } from './courseBuilder';
 import type { Board, Course, CourseDetail, CourseItem, LiveInfo, SchoolClass, Subject, SubjectDetail, StudyTool, SyllabusKey, ToolType } from '@/lib/types';
 import { colors, ContentKind, fonts, gradients, scriptFont } from '@/theme/tokens';
@@ -377,7 +378,7 @@ export function CourseDetailScreen() {
             </Card>
           ) : null}
           <Button title={(c.progress ?? 0) > 0 ? 'Continue learning' : 'Start learning'} icon="play" onPress={() => router.push(`${base}/courses/${c.id}/play` as any)} />
-          <LessonList c={c} onDone={course.reload} />
+          {c.subjects?.length ? <SubjectGrid c={c} /> : <LessonList c={c} onDone={course.reload} />}
           {(c.progress ?? 0) >= 100 ? (
             <Card onPress={() => router.push(`${base}/courses/${c.id}/certificate` as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Ionicons name="ribbon-outline" size={22} color={colors.violet} />

@@ -57,3 +57,8 @@ Not yet done / unverified: see final report.
 - Student Active/Inactive (instead of Blocked) and a Removed-students recycle bin with Restore (admin → Students → Removed).
 - Study tools: Slides and Forms removed; the super admin can add any new kind of tool (e.g. Writing board), HTML files allowed in every kind; custom kinds show as tiles for students.
 - Shared game link: guests see a 'Get the app' bar (Play Store).
+
+## Classroom structure (subjects → sections → chapters)
+- Course items now have a `section` (textbook, workbook, audio, materials, test, activities, recordings) and a `folder` (Materials). Migration 003400.
+- Student: course → My Classroom (subjects) → section tiles → chapters (done/current/locked); Materials grouped by folder.
+- Builder: "Shows in" chips, folder field, PDF or HTML upload.

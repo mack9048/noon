@@ -69,7 +69,7 @@ export interface LiveInfo {
   classes?: { id: number; title: string; notes: string | null; starts_at: string | null; duration_min: number; state: 'unscheduled' | 'upcoming' | 'live' | 'done' }[];
 }
 export interface CourseItem {
-  id: number; course_id: number; kind: ContentKind; title: string; meta?: string;
+  id: number; course_id: number; kind: ContentKind; /** textbook | workbook | audio | materials | test | activities | recordings */ section?: string; folder?: string | null; title: string; meta?: string;
   url?: string | null; starts_at?: string | null; done?: boolean; body?: string | null; has_file?: boolean; lesson_id?: number | null; thumbnail_url?: string | null;
 }
 export interface CourseLessonRow {
