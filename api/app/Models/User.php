@@ -52,6 +52,25 @@ class User extends Authenticatable
         return $this->belongsTo(SchoolClass::class, 'class_id');
     }
 
+    /**
+     * Brothers and sisters this account can switch to (itself included):
+     * children added under the same phone / account (family_id), and students with the same parent account.
+     */
+    public function family()
+    {
+        $head = $this->family_id ?? $this->id;
+        $learner = ['guest', 'student'];
+
+        return User::query()->with('tenant')->whereIn('role', $learner)->where('blocked', false)
+            ->where(function ($q) use ($head) {
+                $q->where('id', $head)->orWhere('family_id', $head)->orWhere('id', $this->id);
+                if ($this->parent_id) {
+                    $q->orWhere('parent_id', $this->parent_id);
+                }
+            })
+            ->orderBy('id')->get();
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(User::class, 'parent_id');

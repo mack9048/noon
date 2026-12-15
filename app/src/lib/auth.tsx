@@ -7,7 +7,7 @@ import type { Role, User } from './types';
 interface GuestSignup {
   /** SMS code, needed when the parent phone already has an account (ApiError code 'otp_required'). */
   otp?: string;
-  name: string; age?: number; parent_phone?: string;
+  name: string; age?: number; parent_phone?: string; sibling?: boolean;
   board_id?: number | null; class_id?: number | null; course_ids?: number[];
 }
 
@@ -19,6 +19,9 @@ interface AuthState {
   /** Log in with the 6-digit code sent on WhatsApp to the account's number. */
   loginWithOtp: (phone: string, otp: string) => Promise<User>;
   startGuest: (data: GuestSignup) => Promise<User>;
+  /** Brothers and sisters: open another child's account on this device, or add a new child. */
+  switchFamily: (id: number) => Promise<User>;
+  addChild: (name: string, age?: number) => Promise<User>;
   /** Log out. While a super admin is signed in as someone, this returns to the super admin instead. */
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -67,6 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       save(await api.post('/auth/login', { login, password, tenant_code: tenantCode, device_name: 'noon-app' })),
     loginWithOtp: async (phone, otp) => save(await api.post('/auth/otp/verify', { phone, otp, device_name: 'noon-app' })),
     startGuest: async (data) => save(await api.post('/auth/guest', { ...data, device_name: 'noon-app' })),
+    switchFamily: async (id) => save(await api.post(`/auth/family/${id}/switch`)),
+    addChild: async (name, age) => save(await api.post('/auth/family', { name, age })),
     logout: async () => {
       try { await api.post('/auth/logout'); } catch { /* token may already be invalid */ }
       const superToken = await storage.get(SUPER_TOKEN_KEY);

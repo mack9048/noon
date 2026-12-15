@@ -1,6 +1,7 @@
 // Student screens from the design canvas: My Classroom, AI tutor, Salah report, profile,
 // fees, attendance, audio books, settings and help.
 import { ChangeInstitution } from '@/components/InstitutionPicker';
+import { FamilySwitcher } from '@/components/FamilySwitcher';
 import { NooniChat } from '@/components/Nooni';
 import { money } from '@/lib/money';
 import React, { useState } from 'react';
@@ -265,8 +266,9 @@ export function SettingsScreen() {
   const chev = <Ionicons name="chevron-forward" size={18} color={colors.muted} />;
   return (
     <Screen>
-      <ListRow left={<Avatar name={user?.name ?? 'A'} tint={pastel.lav} />} title={user?.name ?? 'Me'} sub={profileLine(user)}
-        right={<Ionicons name="chevron-down" size={20} color={colors.ink} />} onPress={() => demoNote('Demo: parents with more than one child switch here.')} />
+      <ListRow left={<Avatar name={user?.name ?? 'A'} tint={pastel.lav} />} title={user?.name ?? 'Me'} sub={profileLine(user)} />
+      <Section title="My family" />
+      <Card style={{ paddingVertical: 2 }}><FamilySwitcher /></Card>
       <T v="h1" style={{ marginTop: 16 }}>Settings</T>
       {user?.parent?.name ? (
         <Card tint={colors.sky[0]} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

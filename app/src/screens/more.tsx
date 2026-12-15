@@ -8,6 +8,7 @@ import { choiceReady, emptyChoice, InstitutionChoice, InstitutionPicker, joinIns
 import { Button, Card, Grid, Header, Screen, T } from '@/components/ui';
 import { Field } from './auth';
 import { InstallAppButton } from '@/components/InstallApp';
+import { FamilySwitcher } from '@/components/FamilySwitcher';
 import { api, ApiError } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
@@ -59,6 +60,11 @@ export function GuestMoreScreen() {
         {err ? <T style={{ color: colors.red }}>{err}</T> : null}
         {sent ? null : <Button title={inst.picked ? 'Send join request' : 'Join institution'} icon="arrow-forward" onPress={join} loading={busy} disabled={!choiceReady(inst)} />}
         {sent ? null : <T v="small">Type the code from your institution office to join at once, or pick your institution from the list.</T>}
+      </Card>
+
+      <Card style={{ marginBottom: 16, paddingVertical: 6 }}>
+        <T v="h3" style={{ marginTop: 6 }}>My family</T>
+        <FamilySwitcher />
       </Card>
 
       <Grid cols={{ phone: 2, tablet: 3, desktop: 4 }}>

@@ -101,6 +101,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::put('/me/password', [AuthController::class, 'changePassword']);
     Route::post('/me/delete', [AuthController::class, 'deleteAccount']);
     Route::post('/auth/join-tenant', [AuthController::class, 'joinTenant'])->middleware('throttle:join');
+    Route::get('/auth/family', [AuthController::class, 'family']);
+    Route::post('/auth/family', [AuthController::class, 'familyAdd'])->middleware('throttle:20,1');
+    Route::post('/auth/family/{id}/switch', [AuthController::class, 'familySwitch'])->whereNumber('id')->middleware('throttle:60,1');
     Route::put('/me/learning', [AuthController::class, 'updateLearning']);
 
     Route::get('/subjects/{subject}', [CatalogController::class, 'subject']);

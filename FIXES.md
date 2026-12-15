@@ -119,3 +119,8 @@ Not yet done / unverified: see final report.
 - The app opens straight on Log in (old /welcome and /signup links go to Log in / the sign-up form). Log in has Sign up and Continue as guest.
 - Sign-up form: optional "Institution code or name". The right code makes the new account a student there at once; picking from the list sends a join request the office approves. A wrong code keeps the new account and only retries the code.
 - Student Settings → Institution → Change: new code moves the student at once (they leave the old institution's batches; courses and progress stay); picking from the list sends a request the new office approves. Staff and parents cannot use it.
+
+## Brothers and sisters (several children on one phone / account)
+- `users.family_id` (the first child's id). Sign-up with a number that already has an account → SMS code → "Add <name> as a new child" makes a new child account in the same family (the number stays on the first account); "No, log in to the existing account" keeps the old behaviour.
+- Settings (student) / More (guest) → My family: every child in the family; tap to switch on this device; "Add a child" adds a brother or sister and opens their account. Institution students with the same parent account show as siblings too. Up to 12 children.
+- API: GET/POST /auth/family, POST /auth/family/{id}/switch (only within the family).

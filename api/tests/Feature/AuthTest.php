@@ -167,4 +167,42 @@ class AuthTest extends TestCase
         }
         $this->postJson('/api/auth/login', ['login' => 'x@y.test', 'password' => 'nope'])->assertStatus(429);
     }
+
+    public function test_brothers_and_sisters_share_a_number_and_switch(): void
+    {
+        $this->postJson('/api/auth/guest', ['name' => 'Hamdan', 'age' => 9, 'parent_phone' => '+971501112233'])->assertOk();
+        $first = User::where('phone', '971501112233')->first();
+        // Same number again: SMS code, then "add as a new child".
+        $this->postJson('/api/auth/guest', ['name' => 'Fathima', 'age' => 7, 'parent_phone' => '+971501112233'])->assertStatus(409);
+        $code = $this->sms->sent['971501112233'];
+        $r = $this->postJson('/api/auth/guest', ['name' => 'Fathima', 'age' => 7, 'parent_phone' => '+971501112233', 'otp' => $code, 'sibling' => true])
+            ->assertOk()->assertJsonPath('user.name', 'Fathima')->json();
+        $fathima = User::find($r['user']['id']);
+        $this->assertNotSame($first->id, $fathima->id);
+        $this->assertNull($fathima->phone);
+        $this->assertSame($first->id, $fathima->family_id);
+
+        // From inside the app: list, add a third child, switch.
+        $this->withToken($r['token']);
+        $this->getJson('/api/auth/family')->assertOk()->assertJsonCount(2)->assertJsonPath('1.current', true);
+        $third = $this->postJson('/api/auth/family', ['name' => 'Ayaan', 'age' => 5])->assertOk()->json();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($third['token'])->getJson('/api/auth/family')->assertJsonCount(3);
+        $this->app['auth']->forgetGuards();
+        $sw = $this->withToken($third['token'])->postJson("/api/auth/family/{$first->id}/switch")->assertOk()->assertJsonPath('user.name', 'Hamdan')->json();
+
+        // Not someone else's child.
+        $stranger = User::factory()->create(['role' => 'guest']);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($sw['token'])->postJson("/api/auth/family/{$stranger->id}/switch")->assertNotFound();
+        // Institution students with the same parent are siblings too.
+        $t = $this->madrasa('FAM001');
+        $p = $this->member($t, 'parent', ['email' => 'p@noon.test']);
+        $a = $this->member($t, 'student', ['email' => 'a@noon.test']);
+        $b = $this->member($t, 'student', ['email' => 'b@noon.test']);
+        $a->forceFill(['parent_id' => $p->id])->save();
+        $b->forceFill(['parent_id' => $p->id])->save();
+        $this->app['auth']->forgetGuards();
+        $this->as($a)->getJson('/api/auth/family')->assertJsonCount(2);
+    }
 }

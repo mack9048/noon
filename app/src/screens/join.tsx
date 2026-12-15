@@ -35,7 +35,7 @@ export function JoinScreen() {
   const [needOtp, setNeedOtp] = useState(false);
   const [otp, setOtp] = useState('');
 
-  const finish = async () => {
+  const finish = async (sibling?: boolean) => {
     const bad = nameProblem(name, 'student name') || (!age.trim() || Number(age) < 3 || Number(age) > 99 ? 'Enter the age (3 to 99).' : null) || phoneProblem(phone, false);
     if (bad && !made) return setErr(bad);
     if (inst.text.trim() && !choiceReady(inst)) return setErr('Type the full institution code, or pick your institution from the list.');
@@ -44,7 +44,7 @@ export function JoinScreen() {
       // The account is made once; if the institution code was wrong, only that step is tried again.
       const u = made ?? await startGuest({
         name: name.trim(), age: Number(age), parent_phone: phone || undefined,
-        otp: needOtp ? otp : undefined,
+        otp: needOtp ? otp : undefined, sibling: needOtp ? sibling : undefined,
         board_id: null, class_id: null, course_ids: [],
       });
       setMade(u);
@@ -79,9 +79,10 @@ export function JoinScreen() {
             <View style={{ width: 90 }}><Field label="Age" value={age} onChangeText={(v) => setAge(v.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" placeholder="e.g. 10" /></View>
             <PhoneInput label="Parent's phone" value={phone} onChange={setPhone} />
           </Row>
-          {needOtp ? (
+          {needOtp ? (<>
             <Field label="SMS code" value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="6 digits" />
-          ) : null}
+            <T v="small">This number already has a child on Noon Learn. Add {name.trim() || 'this child'} as a brother or sister — each child gets their own account, and you can switch between them in Settings.</T>
+          </>) : null}
         </Card>
         <Card style={{ gap: 8 }}>
           <T style={{ fontWeight: '600' }}>Institution (optional)</T>
@@ -89,7 +90,12 @@ export function JoinScreen() {
           <InstitutionPicker value={inst} onChange={(c) => { setInst(c); setErr(null); }} />
         </Card>
         {err ? <T style={{ color: colors.red, textAlign: 'center' }}>{err}</T> : null}
-        <Button title={made ? 'Try again' : "Let's learn"} icon="arrow-forward" kind="yellow" loading={busy} disabled={needOtp && otp.length !== 6} onPress={finish} />
+        {needOtp && !made ? (<>
+          <Button title={`Add ${name.trim() || 'child'} as a new child`} icon="person-add-outline" kind="yellow" loading={busy} disabled={otp.length !== 6} onPress={() => finish(true)} />
+          <Button title="No, log in to the existing account" kind="ghost" disabled={busy || otp.length !== 6} onPress={() => finish(false)} />
+        </>) : (
+          <Button title={made ? 'Try again' : "Let's learn"} icon="arrow-forward" kind="yellow" loading={busy} disabled={needOtp && otp.length !== 6} onPress={() => finish()} />
+        )}
       </View>
     </Screen>
   );

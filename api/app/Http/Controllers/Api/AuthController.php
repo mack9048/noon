@@ -221,6 +221,8 @@ class AuthController extends Controller
             'age' => ['nullable', 'integer', 'between:3,99'],
             'parent_phone' => ['nullable', 'string', 'max:30', new PhoneNumber],
             'otp' => ['nullable', 'digits:6'],
+            // The number already has an account: add this child as a brother / sister instead of logging in to it.
+            'sibling' => ['sometimes', 'boolean'],
             'board_id' => ['nullable', 'exists:boards,id'],
             'class_id' => ['nullable', 'exists:school_classes,id'],
             'course_ids' => ['array'],
@@ -245,6 +247,11 @@ class AuthController extends Controller
             }
             $this->otp->verify($phone, $data['otp'], 'guest');
             $existing->forceFill(['phone_verified_at' => $existing->phone_verified_at ?? now()])->save();
+            if ($request->boolean('sibling')) {
+                $child = self::addSibling($existing, $data['name'], $data['age'] ?? null);
+
+                return $this->signIn(collect([$child->load('tenant')]), 'parent_phone', 'Could not sign in.', $data['device_name'] ?? 'app');
+            }
         }
 
         // A verified returning guest keeps their progress; an institution account just signs in.
@@ -335,6 +342,66 @@ class AuthController extends Controller
             $user->batches()->detach();
         }
         $user->forceFill(['tenant_id' => $tenantId, 'role' => 'student'])->save();
+    }
+
+    /** A new guest child in the same family as $member (the number / email stays on the first account). */
+    public static function addSibling(User $member, string $name, ?int $age): User
+    {
+        $count = $member->family()->count();
+        abort_if($count >= 12, 422, 'This family already has 12 children.');
+        $child = new User(['role' => 'guest', 'name' => $name, 'age' => $age, 'password' => Str::random(40)]);
+        $child->family_id = $member->family_id ?? $member->id;
+        $child->save();
+        if (! $member->family_id && in_array($member->role, ['guest', 'student'], true)) {
+            $member->forceFill(['family_id' => $member->id])->save();
+        }
+
+        return $child;
+    }
+
+    /** The old child's sign-in on this device ends when the device switches to a sibling. */
+    private static function dropToken(User $u): void
+    {
+        $t = $u->currentAccessToken();
+        if ($t instanceof PersonalAccessToken) {
+            $t->delete();
+        }
+    }
+
+    /** GET /auth/family — this child and their brothers and sisters, to switch between. */
+    public function family(Request $request)
+    {
+        $me = $request->user();
+        abort_unless(in_array($me->role, ['guest', 'student'], true), 403);
+
+        return $me->family()->map(fn (User $u) => [
+            'id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'institution' => $u->tenant?->name,
+            'photo_url' => $u->toApp()['photo_url'] ?? null, 'current' => $u->id === $me->id,
+        ])->values();
+    }
+
+    /** POST /auth/family/{id}/switch — open a brother's or sister's account on this device. */
+    public function familySwitch(Request $request, int $id)
+    {
+        $me = $request->user();
+        abort_unless(in_array($me->role, ['guest', 'student'], true), 403);
+        $to = $me->family()->firstWhere('id', $id);
+        abort_unless($to, 404, 'This child is not in your family.');
+        self::dropToken($me);
+
+        return $this->signIn(collect([$to]), 'id', 'Could not switch.', 'app');
+    }
+
+    /** POST /auth/family — add another child (a guest learner) to this family and open their account. */
+    public function familyAdd(Request $request)
+    {
+        $me = $request->user();
+        abort_unless(in_array($me->role, ['guest', 'student'], true), 403);
+        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:80', new PersonName], 'age' => ['nullable', 'integer', 'between:3,99']]);
+        $child = self::addSibling($me, $data['name'], $data['age'] ?? null);
+        self::dropToken($me);
+
+        return $this->signIn(collect([$child->load('tenant')]), 'name', 'Could not add the child.', 'app');
     }
 
     public function me(Request $request)
