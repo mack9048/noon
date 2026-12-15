@@ -71,18 +71,12 @@ export function SubjectTiles({ c, extra }: { c: CourseDetail; extra?: React.Reac
       {[
         ...subs.map((s, i) => {
           const g = subjectGrad(s.title, i);
-          const v = pct(progressOf(chapters((c.lessons ?? []).filter((l) => subjOf(c, l) === s.id))));
           return (
-            <Pressable key={`s${s.id}`} accessibilityRole="button" accessibilityLabel={`${s.title}, ${v}% done`} onPress={() => router.push(`${base}/courses/${c.id}/subject/${s.id}` as any)}
+            <Pressable key={`s${s.id}`} accessibilityRole="button" accessibilityLabel={s.title} onPress={() => router.push(`${base}/courses/${c.id}/subject/${s.id}` as any)}
               style={({ pressed }) => ({ height: 130, borderRadius: 22, backgroundColor: pale(g), alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.85 : 1, paddingHorizontal: 8 })}>
               {s.thumb ? <Image source={{ uri: s.thumb }} style={{ width: 46, height: 46, borderRadius: 14 }} />
                 : <LinearGradient colors={g as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="book" size={22} color="#FFF" /></LinearGradient>}
               <T numberOfLines={1} style={{ fontFamily: scriptFont(s.title), fontSize: 14, color: colors.ink }}>{s.title}</T>
-              {/* Small progress line: how much of this subject is learned. */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, width: '70%' }}>
-                <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(16,48,58,0.08)', overflow: 'hidden' }}><View style={{ width: `${v}%`, height: 4, backgroundColor: g[1] }} /></View>
-                <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: colors.muted }}>{v}%</T>
-              </View>
             </Pressable>
           );
         }),
@@ -180,8 +174,10 @@ export function PendingChip({ n }: { n: number }) {
 /* ---------- items ---------- */
 const ITEM_ICON: Record<string, string> = { textbook: 'book', workbook: 'pencil', audio: 'headset', materials: 'document-text', test: 'checkmark-circle', activities: 'game-controller', recordings: 'videocam' };
 const KIND_ICON: Record<string, string> = { pdf: 'document-text', video: 'play-circle', audio: 'headset', html: 'game-controller', note: 'reader', image: 'image', link: 'link', test: 'checkmark-circle', live: 'videocam' };
-const itemLabel = (i: CourseItem) => (i.section ? SECTIONS.find((s) => s.key === i.section)?.label : null) ?? kindLabel(i.kind);
-const itemIcon = (i: CourseItem) => (i.section ? ITEM_ICON[i.section] : null) ?? KIND_ICON[i.kind] ?? 'document';
+// A title that says Textbook / Workbook wins (an interactive textbook is still a Textbook to the student).
+const named = (i: CourseItem) => (/text\s*book/i.test(i.title) ? 'textbook' : /work\s*book/i.test(i.title) ? 'workbook' : null);
+const itemLabel = (i: CourseItem) => { const k = named(i); return k ? (k === 'textbook' ? 'Textbook' : 'Workbook') : (i.section ? SECTIONS.find((s) => s.key === i.section)?.label : null) ?? kindLabel(i.kind); };
+const itemIcon = (i: CourseItem) => ITEM_ICON[named(i) ?? ''] ?? (i.section ? ITEM_ICON[i.section] : null) ?? KIND_ICON[i.kind] ?? 'document';
 const itemGrad = (i: CourseItem): Grad => SECTION_GRAD[secOf(i)] ?? G.blue;
 
 /** Book-wide (or class-wide) games, questions and exams as a row of tiles. */
@@ -216,38 +212,35 @@ export function CourseSubjectScreen() {
   if (!c) return <Screen><ErrorBox message={course.error ?? 'Not found'} onRetry={course.reload} /></Screen>;
   const live = c.items.find((i) => i.kind === 'live' && !i.done);
   const chs = chapters(lessons);
-  const firstOpen = chs.findIndex((l) => !l.items.every((x) => x.done) || (l.tests ?? []).some((t) => !t.done));
   return (
     <Screen>
       <TitleBar title={title} onBack={goBack(`${base}/classroom`)} />
       {live ? <View style={{ marginBottom: 14 }}><LiveBar label="Live Class" onPress={() => router.push(`${base}/live` as any)} /></View> : null}
-      <ProgressStrip p={progressOf(chs)} />
       <ResourceTiles c={c} lessons={lessons} />
       <T style={{ fontFamily: fonts.semibold, fontSize: 16, marginTop: 6, marginBottom: 8 }}>Chapters</T>
       {!chs.length ? <T v="small">Chapters coming soon.</T> : null}
       <View style={{ gap: 10 }}>
         {chs.map((l, i) => {
+          // No "how much is done" bars: opening a PDF is not the same as learning it.
           const p = progressOf([l]);
-          const v = pct(p);
-          const done = p.total > 0 && v >= 100 && !p.pending;
-          const current = i === firstOpen;
           return (
-            <Pressable key={l.id} accessibilityRole="button" accessibilityLabel={`${chapterName(i, l.title)}, ${v}% done`}
+            <Pressable key={l.id} accessibilityRole="button" accessibilityLabel={chapterName(i, l.title)}
               onPress={() => (l.locked ? demoNote('This opens after the free trial. Ask your madrasa office or Noon Learn to unlock it.') : router.push(`${base}/courses/${id}/subject/${sid}/lesson/${l.id}` as any))}
-              style={{ minHeight: 76, borderRadius: 20, backgroundColor: current ? '#EEF3FF' : '#FFF', borderWidth: current ? 1.5 : 0, borderColor: '#BFD3FB', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14,
+              style={{ minHeight: 76, borderRadius: 20, backgroundColor: '#FFF', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14,
                 shadowColor: '#10303A', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? '#2DBE60' : '#FFF4D6', borderWidth: done ? 0 : 2, borderColor: '#F2C94C' }}>
-                {done ? <Ionicons name="checkmark" size={22} color="#FFF" /> : <T style={{ fontFamily: fonts.semibold, color: '#A16207', fontSize: 16 }}>{i + 1}</T>}
+              <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF4D6', borderWidth: 2, borderColor: '#F2C94C' }}>
+                <T style={{ fontFamily: fonts.semibold, color: '#A16207', fontSize: 16 }}>{i + 1}</T>
               </View>
               <View style={{ flex: 1, gap: 5 }}>
                 <T style={{ fontFamily: scriptFont(l.title), fontSize: 17, color: colors.ink }} numberOfLines={2}>{l.title}</T>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={{ flex: 1, maxWidth: 160, height: 5, borderRadius: 3, backgroundColor: '#E6E1FA', overflow: 'hidden' }}><View style={{ width: `${v}%`, height: 5, backgroundColor: v >= 100 ? colors.green : colors.violet }} /></View>
-                  <T v="small" style={{ fontSize: 11 }}>{p.total ? `${p.done}/${p.total}` : 'Coming soon'}</T>
-                  {p.pending ? <PendingChip n={p.pending} /> : null}
-                </View>
+                {!l.items.length || p.pending ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {!l.items.length ? <T v="small" style={{ fontSize: 11 }}>Coming soon</T> : null}
+                    {p.pending ? <PendingChip n={p.pending} /> : null}
+                  </View>
+                ) : null}
               </View>
-              {l.locked ? <Ionicons name="lock-closed" size={18} color={colors.faint} /> : <Ionicons name={current ? 'play-circle' : 'chevron-forward'} size={current ? 28 : 20} color={current ? '#2F6FE4' : colors.faint} />}
+              {l.locked ? <Ionicons name="lock-closed" size={18} color={colors.faint} /> : <Ionicons name="chevron-forward" size={20} color={colors.faint} />}
             </Pressable>
           );
         })}
@@ -274,7 +267,6 @@ export function CourseLessonScreen() {
     <Screen>
       <T v="small" style={{ marginBottom: -6 }}>{title}</T>
       <TitleBar title={l.title} onBack={goBack(`${base}/classroom`)} />
-      <ProgressStrip p={progressOf([l])} />
       {exams.map((it) => (
         <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`Take exam: ${it.title}`} onPress={() => open(it)} style={{ marginBottom: 12, borderRadius: 20, overflow: 'hidden' }}>
           <LinearGradient colors={['#1F6FB2', '#3C9BE0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -295,27 +287,26 @@ export function CourseLessonScreen() {
       ) : null}
       <T style={{ fontFamily: fonts.semibold, fontSize: 16, marginBottom: 8 }}>Contents</T>
       {!rest.length && !exams.length ? <T v="small">Nothing in this chapter yet.</T> : null}
-      <View style={{ gap: 10 }}>
+      {/* Everything in the lesson as icons: Textbook, Workbook, Audio, Video… */}
+      <Grid cols={{ phone: 3, tablet: 4, desktop: 6 }} gap={10}>
         {rest.map((it) => {
           const g = itemGrad(it);
           const w = it.kind === 'html' ? wb.data?.items.find((x) => x.item_id === it.id) : undefined;
+          const label = itemLabel(it);
+          const twins = rest.filter((x) => itemLabel(x) === label).length > 1;
           return (
-            <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`${itemLabel(it)}: ${it.title}`} onPress={() => open(it)}
-              style={{ minHeight: 70, borderRadius: 20, backgroundColor: '#FFF', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 14,
-                shadowColor: '#10303A', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
-              <LinearGradient colors={g as unknown as [string, string]} style={{ width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={itemIcon(it) as any} size={21} color="#FFF" />
+            <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`${label}: ${it.title}`} onPress={() => open(it)}
+              style={({ pressed }) => ({ minHeight: 112, borderRadius: 20, backgroundColor: pale(g), alignItems: 'center', justifyContent: 'center', gap: 7, padding: 8, opacity: pressed ? 0.85 : 1 })}>
+              <LinearGradient colors={g as unknown as [string, string]} style={{ width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={itemIcon(it) as any} size={25} color="#FFF" />
               </LinearGradient>
-              <View style={{ flex: 1, gap: 3 }}>
-                <T style={{ fontFamily: scriptFont(it.title), fontSize: 16 }} numberOfLines={2}>{it.title}</T>
-                <T v="small" numberOfLines={1}>{itemLabel(it)}{it.meta ? ` · ${it.meta}` : ''}</T>
-                {w ? <Row gap={8}><StatusChip status={w.status} />{w.percent != null ? <T v="small">{w.marks_obtained}/{w.marks_out_of}</T> : null}</Row> : null}
-              </View>
-              {it.done ? <Ionicons name="checkmark-circle" size={24} color={colors.green} /> : <Ionicons name="chevron-forward" size={20} color={colors.faint} />}
+              <T numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 13, textAlign: 'center', color: colors.ink }}>{label}</T>
+              {twins ? <T numberOfLines={1} style={{ fontFamily: scriptFont(it.title), fontSize: 11, textAlign: 'center', color: colors.muted }}>{it.title}</T> : null}
+              {w ? <StatusChip status={w.status} /> : null}
             </Pressable>
           );
         })}
-      </View>
+      </Grid>
     </Screen>
   );
 }

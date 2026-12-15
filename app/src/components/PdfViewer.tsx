@@ -1,5 +1,6 @@
 // Inline PDF viewer for the web (PDF.js, self-hosted in /pdfjs): page navigation, zoom, full screen, download.
 // Browsers show a blank frame when a PDF is embedded in an iframe, so the pages are drawn on canvases instead.
+import { FULL_STYLE, useFullBox } from '@/lib/useFullBox';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE, TOKEN_KEY } from '@/lib/api';
 import { storage } from '@/lib/storage';
@@ -40,7 +41,6 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
   const [zoom, setZoom] = useState(1);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
-  const [full, setFull] = useState(false);
   const [width, setWidth] = useState(600);
   const [height, setHeight] = useState(800);
 
@@ -70,10 +70,6 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
     const ro = new ResizeObserver(() => { setWidth(Math.max(240, (scroller.current?.clientWidth ?? n.clientWidth) - 24)); setHeight(Math.max(240, (scroller.current?.clientHeight ?? n.clientHeight) - 24)); });
     ro.observe(n); return () => ro.disconnect();
   }, []);
-  useEffect(() => {
-    const on = () => setFull(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on);
-  }, []);
 
   // Draw the current page.
   useEffect(() => {
@@ -98,10 +94,9 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
 
   const pages = doc?.numPages ?? 0;
   const go = useCallback((n: number) => setPage((p) => Math.min(Math.max(1, n), pages || 1)), [pages]);
-  const fullscreen = () => {
-    const n: any = box.current; if (!n) return;
-    if (document.fullscreenElement) document.exitFullscreen?.(); else (n.requestFullscreen ?? n.webkitRequestFullscreen)?.call(n);
-  };
+  const fs = useFullBox(box);
+  const full = fs.full;
+  const fullscreen = fs.toggle;
   const save = () => {
     if (!bytes) return;
     const a = document.createElement('a');
@@ -113,7 +108,7 @@ export function PdfViewer({ itemId, url, title, download = true }: Props) {
   const btn = (label: string, text: string, onClick: () => void, disabled = false) =>
     el('button', { type: 'button', 'aria-label': label, title: label, onClick, disabled, style: { minWidth: 36, height: 36, padding: '0 10px', borderRadius: 18, border: 0, background: 'rgba(255,255,255,0.14)', color: '#FFF', fontSize: 14, fontWeight: 600, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1 } }, text);
 
-  return el('div', { ref: box, style: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: '#1E2235' } },
+  return el('div', { ref: box, style: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: '#1E2235', ...(full ? FULL_STYLE : {}) } },
     el('div', { style: { display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', background: '#10162B', flexWrap: 'wrap', justifyContent: 'center' } },
       btn('Previous page', '‹', () => go(page - 1), page <= 1),
       el('span', { style: { color: '#FFF', fontSize: 13, minWidth: 64, textAlign: 'center' } }, pages ? `${page} / ${pages}` : '–'),

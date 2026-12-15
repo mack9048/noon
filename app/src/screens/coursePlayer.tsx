@@ -8,6 +8,7 @@ import { Button, ErrorBox, Loading, Row, Screen, T, TypeIcon } from '@/component
 import { demoNote } from '@/components/kit';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { FULL_STYLE, useFullBox } from '@/lib/useFullBox';
 import { useAuth } from '@/lib/auth';
 import { useBase } from '@/lib/useBase';
 import { useLayout } from '@/lib/useLayout';
@@ -118,7 +119,6 @@ export function CoursePlayerScreen() {
 
   const all = ordered.flatMap((l) => l.items);
   const doneCount = all.filter(isDone).length;
-  const pct = all.length ? Math.round((doneCount / all.length) * 100) : 0;
   const go = (l: CourseLessonRow, it?: CourseItem) => {
     const t = allowed(l) && c?.enrolled ? testBefore(l) : null;
     if (t) return demoNote(`Finish the test in “${t.title}” first. Then this lesson opens.`);
@@ -137,15 +137,6 @@ export function CoursePlayerScreen() {
 
   const sidebar = (
     <View style={{ backgroundColor: '#FFF', borderRadius: wide ? 0 : 24, overflow: 'hidden', borderWidth: wide ? 0 : 1, borderColor: colors.line }}>
-      <View style={{ padding: 16, gap: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T style={{ fontFamily: fonts.semibold, fontSize: 14 }}>{doneCount} of {all.length} completed</T>
-          <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.violet }}>{pct}%</T>
-        </Row>
-        <View style={{ height: 7, borderRadius: 4, backgroundColor: '#EBE8F7', overflow: 'hidden' }} accessibilityLabel={`${pct}% of the course completed`}>
-          <View style={{ width: `${pct}%`, height: 7, borderRadius: 4, backgroundColor: colors.violet }} />
-        </View>
-      </View>
       {modules.map((m, mi) => {
         const open = !m.title || openModules?.has(m.key);
         const finished = m.lessons.filter((l) => l.items.length && l.items.every(isDone)).length;
@@ -160,7 +151,7 @@ export function CoursePlayerScreen() {
                 <View style={{ flex: 1 }}>
                   <T style={{ fontSize: 11, letterSpacing: 1, color: colors.violet, fontFamily: fonts.semibold }}>MODULE</T>
                   <T style={{ fontFamily: fonts.semibold, fontSize: 15 }} numberOfLines={1}>{m.title}</T>
-                  <T v="small">{finished}/{m.lessons.length} lessons completed</T>
+                  <T v="small">{m.lessons.length} lesson{m.lessons.length === 1 ? '' : 's'}</T>
                 </View>
                 <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
               </Pressable>
@@ -354,17 +345,40 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
     api.get<{ url: string; workbook?: string | null }>(`/course-items/${item.id}/open`).then((r) => { setHtml(r.url); setIsWb(r.workbook === 'student'); }).catch((e) => setErr(errText(e, 'This lesson can not be opened right now.')));
   }, [item.id, item.kind]);
   const box = useRef<any>(null);
-  const goFull = () => { const n = box.current; const f = n?.requestFullscreen ?? n?.webkitRequestFullscreen; if (f) f.call(n); };
+  const fs = useFullBox(box, { landscape: item.kind === 'video' });
   const [vr, setVr] = useState(16 / 9); // the video's own shape, so tall videos fit the screen instead of being cut
   const video = { position: 'relative' as const, width: '100%' as const, aspectRatio: Math.min(2, Math.max(0.5, vr)), maxHeight: 'calc(100dvh - 150px)' as any, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#000' };
   // Pages, games, PDFs and pictures fit the screen: the whole page shows without scrolling inside it.
   const fit = { position: 'relative' as const, width: '100%' as const, height: 'calc(100dvh - 150px)' as any, minHeight: 360, borderRadius: 20, overflow: 'hidden' as const, backgroundColor: '#FFF' };
   const frame = video;
+  // The Full screen button sits under the lesson (never on top of it, so it can't hide the lesson's own buttons).
+  // In full screen a thin bar above the lesson holds the Exit button.
   const fullBtn = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={goFull}
-      style={{ position: 'absolute', top: 10, right: 10, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: 'rgba(16,22,43,0.78)', flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 5 }}>
-      <Ionicons name="expand" size={16} color="#FFF" /><T style={{ color: '#FFF', fontSize: 13, fontFamily: fonts.semibold }}>Full screen</T>
-    </Pressable>
+    <Row style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={fs.enter}
+        style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: '#10162B', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name="expand" size={16} color="#FFF" /><T style={{ color: '#FFF', fontSize: 13, fontFamily: fonts.semibold }}>Full screen</T>
+      </Pressable>
+    </Row>
+  );
+  const exitBar = fs.full ? (
+    <View style={{ height: 44, backgroundColor: '#10162B', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
+      <T style={{ color: '#FFF', fontFamily: fonts.semibold, flex: 1 }} numberOfLines={1}>{cleanTitle(item.title)}</T>
+      <Pressable accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={fs.exit}
+        style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.16)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Ionicons name="contract" size={16} color="#FFF" /><T style={{ color: '#FFF', fontSize: 13, fontFamily: fonts.semibold }}>Exit</T>
+      </Pressable>
+    </View>
+  ) : null;
+  // One shape for the box in both modes, so the lesson is never reloaded when switching.
+  const shell = (style: any, body: React.ReactNode, withBtn: boolean) => (
+    <View>
+      <View ref={box} style={[style, fs.full ? FULL_STYLE as any : null]}>
+        {exitBar}
+        <View style={{ flex: 1, position: 'relative' }}>{body}</View>
+      </View>
+      {withBtn && !fs.full ? fullBtn : null}
+    </View>
   );
   const fill = { width: '100%', height: '100%', border: 0, display: 'block', background: '#000' };
   const noMenu = (e: any) => e.preventDefault();
@@ -382,13 +396,12 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
   if (item.kind === 'video') {
     const yt = youTubeId(url); const vm = vimeoId(url);
     return (
-      <View ref={box} style={frame}>
-        {url ? fullBtn : null}
+      shell(frame, <>
         {yt || vm ? el('iframe', { src: yt ? `https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1` : `https://player.vimeo.com/video/${vm}`, title: item.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullScreen: true, style: fill })
           : url ? el('video', { src: url, controls: true, playsInline: true, controlsList: 'nodownload', disablePictureInPicture: true, onContextMenu: noMenu, onEnded, onLoadedMetadata: (e: any) => { const v = e.target; if (v?.videoWidth && v?.videoHeight) setVr(v.videoWidth / v.videoHeight); }, style: { ...fill, objectFit: 'contain' } })
           : <T style={{ color: '#FFF', margin: 20 }}>This video has no file yet.</T>}
         <Watermark text={watermark} />
-      </View>
+      </>, !!url)
     );
   }
   if (item.kind === 'audio') {
@@ -408,18 +421,15 @@ function Player({ item, watermark, onEnded }: { item: CourseItem; watermark: str
   }
   if (item.kind === 'html') {
     return (
-      <View ref={box} style={fit}>
-        {html ? fullBtn : null}
-        {html ? el('iframe', {
+      shell(fit, html ? el('iframe', {
           ref: wbFrame, src: html, title: cleanTitle(item.title),
           // No allow-same-origin: the page gets its own blank origin and can't touch the app or its login.
           sandbox: 'allow-scripts allow-pointer-lock allow-modals allow-forms', allow: 'autoplay; fullscreen', allowFullScreen: true, style: { ...fill, background: '#FFF' },
-        }) : err ? <T style={{ margin: 20, color: colors.red }}>{err}</T> : <Loading />}
-      </View>
+        }) : err ? <T style={{ margin: 20, color: colors.red }}>{err}</T> : <Loading />, !!html)
     );
   }
   if (item.kind === 'image' && url) {
-    return <View ref={box} style={fit}>{fullBtn}{el('img', { src: url, alt: item.title, style: { width: '100%', height: '100%', objectFit: 'contain' } })}</View>;
+    return shell(fit, el('img', { src: url, alt: item.title, style: { width: '100%', height: '100%', objectFit: 'contain' } }), true);
   }
   if (item.kind === 'note') {
     return <View style={{ borderRadius: 20, backgroundColor: '#FFF', padding: 24, borderLeftWidth: 5, borderLeftColor: colors.pink[1] }}><T style={{ fontSize: 17, lineHeight: 28 }}>{item.body || 'Empty note.'}</T></View>;

@@ -202,12 +202,6 @@ export function ClassroomScreen() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <T numberOfLines={1} style={{ color: '#EDE7FF', fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.5 }}>{liveCourse ? (liveNext ? 'NEXT LIVE CLASS' : course.title.toUpperCase()) : next?.finished ? 'ALL LESSONS DONE' : next?.done ? 'CONTINUE' : 'START HERE'} · {lessonLine}</T>
               <T numberOfLines={1} style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 18 }}>{heroTitle}</T>
-              {!liveCourse && next && next.total ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, maxWidth: 260 }}>
-                  <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' }}><View style={{ width: `${Math.round((next.done / next.total) * 100)}%`, height: 5, backgroundColor: '#FFF' }} /></View>
-                  <T style={{ color: '#FFF', fontSize: 11, fontFamily: fonts.semibold }}>{next.done}/{next.total}</T>
-                </View>
-              ) : null}
             </View>
             <View style={{ height: 44, borderRadius: 22, backgroundColor: '#FFF', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Ionicons name={liveCourse ? 'calendar' : next?.finished ? 'refresh' : 'play'} size={16} color="#5B36C9" />
@@ -253,7 +247,7 @@ export function ClassroomScreen() {
               <Pressable key={c.id} accessibilityRole="button" onPress={() => { setCourseId(c.id); setPickOpen(false); }}
                 style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: c.id === course?.id ? colors.violet : 'transparent' }}>
                 <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><CourseLogo title={c.title} logo={c.logo_url} size={46} /></View>
-                <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>{c.title}</T><T v="small">{c.teacher_name ?? c.category}{c.progress != null ? ` · ${c.progress}% done` : ''}</T></View>
+                <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>{c.title}</T><T v="small">{c.teacher_name ?? c.category}</T></View>
                 {c.id === course?.id ? <Ionicons name="checkmark-circle" size={22} color={colors.violet} /> : null}
               </Pressable>
             ))}
