@@ -108,3 +108,9 @@ Not yet done / unverified: see final report.
 - Delete for good (course, folder, game, resource) needs DELETE typed in; the server also checks `confirm=DELETE` for courses and folders.
 - Computer: drag a course card onto a folder (or onto the folder chips / “No folder” bar that appears while dragging) to move it. Phone: the Move / Add to folder button.
 - Phone / tablet: press and hold a course card (about half a second), then slide it onto a folder, or onto the folder bar that appears at the bottom, and let go. A normal swipe still scrolls.
+- Folder pictures: open a folder → Add picture / Change picture / Remove picture (PNG/JPG/WebP, max 4 MB). Stored in `course_folders` (name, thumbnail_path); the picture follows a rename and is removed when the folder is deleted for good.
+
+## Phone: page no longer slides sideways or bounces
+- `public/index.html`: the page itself is fixed (`body { position: fixed; inset: 0 }`, `overscroll-behavior: none`), so only each screen's own list scrolls and the bottom menu stays put.
+- Viewport `maximum-scale=1` and 16px text boxes on touch screens: iPhones zoomed into 15px text boxes and stayed zoomed, which made the page slide about.
+- Checked ~95 phone screens (super, admin, teacher, student) at 360 and 390 px: nothing sticks out past the screen edge.

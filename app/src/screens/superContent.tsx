@@ -11,6 +11,7 @@ import { api, ApiError } from '@/lib/api';
 import { confirmBox, say } from '@/lib/dialog';
 import { useApi } from '@/lib/useApi';
 import { useLayout } from '@/lib/useLayout';
+import { appendFile, pickImage } from '@/lib/pickImage';
 import type { Course, StudyTool, ToolType } from '@/lib/types';
 import type { HtmlGame } from '@/lib/games';
 import { colors, fonts, scriptFont } from '@/theme/tokens';
@@ -229,6 +230,8 @@ type CourseFilter = 'published' | 'pending' | 'draft' | 'rejected' | 'deleted';
 function CoursesGrid() {
   const live = useApi<SuperCourse[]>('/super/courses');
   const bin = useApi<SuperCourse[]>('/super/courses?deleted=1');
+  const pics = useApi<{ name: string; thumbnail_url: string | null }[]>('/super/course-folders');
+  const picOf = (name: string) => pics.data?.find((p) => p.name === name)?.thumbnail_url ?? null;
   const sp = useLocalSearchParams<{ status?: string; folder?: string }>();
   const f: CourseFilter = (['published', 'pending', 'draft', 'rejected', 'deleted'] as const).find((x) => x === sp.status) ?? 'published';
   const setF = (x: CourseFilter) => router.setParams({ status: x, folder: '' } as any);
@@ -274,7 +277,17 @@ function CoursesGrid() {
       <Ionicons name={icon} size={15} color={danger ? colors.red : colors.violet} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: danger ? colors.red : colors.violet }}>{label}</T>
     </Pressable>
   );
-  const reload = () => { live.reload(); bin.reload(); };
+  const reload = () => { live.reload(); bin.reload(); pics.reload(); };
+  const setPicture = async (name: string, remove = false) => {
+    try {
+      const fd = new FormData();
+      fd.append('name', name);
+      if (remove) fd.append('remove', '1');
+      else { const file = await pickImage(4); if (!file) return; appendFile(fd, 'thumbnail', file); }
+      await api.post('/super/course-folders/thumbnail', fd);
+      say(remove ? 'Picture removed.' : 'Folder picture saved.'); pics.reload();
+    } catch (e) { e instanceof ApiError ? err(e) : say(e instanceof Error ? e.message : 'Could not upload the picture.'); }
+  };
   const pill = (c: SuperCourse) => c.status === 'published' ? <StatusPill text="Published" tone="green" /> : c.status === 'pending' ? <StatusPill text="Waiting for approval" tone="violet" />
     : c.status === 'changes' ? <StatusPill text="Changes asked" tone="amber" /> : c.status === 'rejected' ? <StatusPill text="Rejected" tone="red" /> : <StatusPill text="Draft" tone="amber" />;
   return (
@@ -320,7 +333,7 @@ function CoursesGrid() {
             style={{ height: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="arrow-back" size={16} color={colors.ink} /><T style={{ fontFamily: fonts.semibold }}>All courses</T>
           </Pressable>
-          <Ionicons name="folder-open" size={20} color={colors.violet} /><T v="h3" numberOfLines={1} style={{ flex: 1 }}>{folder}</T>
+          {picOf(folder) ? <Image source={{ uri: picOf(folder)! }} style={{ width: 32, height: 32, borderRadius: 8 }} /> : <Ionicons name="folder-open" size={20} color={colors.violet} />}<T v="h3" numberOfLines={1} style={{ flex: 1 }}>{folder}</T>
         </Row>
         {f === 'deleted' ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -331,6 +344,8 @@ function CoursesGrid() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {smallBtn('Add courses', 'add-circle-outline', () => setEditing({ mode: 'add', name: folder }))}
             {smallBtn('Rename', 'create-outline', () => setEditing({ mode: 'rename', name: folder }))}
+            {smallBtn(picOf(folder) ? 'Change picture' : 'Add picture', 'image-outline', () => setPicture(folder))}
+            {picOf(folder) ? smallBtn('Remove picture', 'close-circle-outline', () => setPicture(folder, true)) : null}
             {smallBtn('Delete folder', 'trash-outline', () => dropFolder(folder), true)}
           </View>
         )}
@@ -340,11 +355,17 @@ function CoursesGrid() {
         <Grid cols={GRID} gap={10}>
           {(folder ? [] : folders).map((name) => {
             const list = inStatus.filter((c) => c.folder === name);
+            const pic = picOf(name);
             const tile = (over: boolean) => (
               <Pressable accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => !justDragged() && router.setParams({ folder: name } as any)}
-                style={({ pressed }) => ({ borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 170, padding: 16, justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
-                <Ionicons name={over ? 'folder-open' : 'folder'} size={44} color={f === 'deleted' ? colors.muted : colors.violet} />
-                <View style={{ gap: 2 }}>
+                style={({ pressed }) => ({ borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 170, padding: pic ? 0 : 16, overflow: 'hidden', justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
+                {pic ? (
+                  <View style={{ height: 104, backgroundColor: '#FFF' }}>
+                    <Image source={{ uri: pic }} resizeMode="cover" style={{ width: '100%', height: '100%', opacity: over || f === 'deleted' ? 0.55 : 1 }} />
+                    <View style={{ position: 'absolute', left: 8, top: 8, width: 30, height: 30, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={over ? 'folder-open' : 'folder'} size={18} color={colors.violet} /></View>
+                  </View>
+                ) : <Ionicons name={over ? 'folder-open' : 'folder'} size={44} color={f === 'deleted' ? colors.muted : colors.violet} />}
+                <View style={{ gap: 2, padding: pic ? 12 : 0 }}>
                   <T style={{ fontFamily: scriptFont(name), fontSize: 16, color: colors.lav[1] }} numberOfLines={2}>{name}</T>
                   <T v="small">{over ? 'Drop here' : `${list.length} course${list.length === 1 ? '' : 's'}${f === 'deleted' ? ' · in bin' : ''}`}</T>
                 </View>

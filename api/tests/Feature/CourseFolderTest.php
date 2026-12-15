@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CourseFolderTest extends TestCase
@@ -31,6 +33,17 @@ class CourseFolderTest extends TestCase
         $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Inkid', 'to' => 'Inkid courses'])->assertOk()->assertJsonPath('courses', 2);
         $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Nope', 'to' => 'Y'])->assertNotFound();
         $this->assertSame(['Inkid courses', 'Inkid courses'], collect($this->as($boss)->getJson('/api/super/courses')->json())->pluck('folder')->all());
+        // A folder picture: set, follows a rename, removed.
+        Storage::fake('public');
+        $this->as($boss)->post('/api/super/course-folders/thumbnail', ['name' => 'Inkid courses', 'thumbnail' => UploadedFile::fake()->image('f.png')], ['Accept' => 'application/json'])->assertOk()->assertJsonStructure(['thumbnail_url']);
+        $this->as($boss)->post('/api/super/course-folders/thumbnail', ['name' => 'Nope', 'thumbnail' => UploadedFile::fake()->image('f.png')], ['Accept' => 'application/json'])->assertNotFound();
+        $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Inkid courses', 'to' => 'Inkid'])->assertOk();
+        $this->as($boss)->getJson('/api/super/course-folders')->assertJsonCount(1)->assertJsonPath('0.name', 'Inkid');
+        $this->as($boss)->postJson('/api/super/course-folders/thumbnail', ['name' => 'Inkid', 'remove' => true])->assertOk()->assertJsonPath('thumbnail_url', null);
+        $this->as($boss)->getJson('/api/super/course-folders')->assertJsonCount(0);
+        $this->assertCount(0, Storage::disk('public')->allFiles());
+        $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Inkid', 'to' => 'Inkid courses'])->assertOk();
+
         // Deleting a folder sends it and its courses to the bin, still together; restore brings them back as they were.
         $status = collect($this->as($boss)->getJson('/api/super/courses')->json())->pluck('status')->sort()->values()->all();
         $this->as($boss)->deleteJson('/api/super/course-folders', ['name' => 'Inkid courses'])->assertOk()->assertJsonPath('courses', 2);

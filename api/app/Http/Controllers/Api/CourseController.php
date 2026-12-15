@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Assessment;
 use App\Models\AssessmentResult;
 use App\Models\Course;
+use App\Models\CourseFolder;
 use App\Models\CourseItem;
 use App\Models\SchoolClass;
 use App\Models\Tenant;
@@ -329,6 +330,27 @@ class CourseController extends Controller
         return trim(preg_replace('/\s+/', ' ', (string) $v));
     }
 
+    /** GET /super/course-folders — the pictures of folders that have one. */
+    public function superFolders()
+    {
+        return CourseFolder::whereNotNull('thumbnail_path')->get()->map(fn (CourseFolder $f) => ['name' => $f->name, 'thumbnail_url' => $f->thumbnailUrl()]);
+    }
+
+    /** POST /super/course-folders/thumbnail — set (or remove, remove=1) a folder's picture. */
+    public function superFolderThumbnail(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'thumbnail' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'], 'remove' => ['sometimes', 'boolean']]);
+        $name = self::folderName($data['name']);
+        abort_unless(Course::withTrashed()->where('folder', $name)->exists(), 404, 'That folder no longer exists.');
+        abort_unless($request->hasFile('thumbnail') || $request->boolean('remove'), 422, 'Choose a picture.');
+        $folder = CourseFolder::firstOrNew(['name' => $name]);
+        $folder->thumbnail_path && Storage::disk('public')->delete($folder->thumbnail_path);
+        $folder->thumbnail_path = $request->hasFile('thumbnail') ? $request->file('thumbnail')->store('course-folders', 'public') : null;
+        $folder->save();
+
+        return ['name' => $name, 'thumbnail_url' => $folder->thumbnailUrl()];
+    }
+
     /** Make a folder (or add to one): put the chosen courses in it. Folders live on the courses, so a folder needs at least one course. */
     public function superFolderStore(Request $request)
     {
@@ -348,6 +370,18 @@ class CourseController extends Controller
         abort_if($to === '', 422, 'Give the folder a name.');
         $n = Course::withTrashed()->where('folder', $data['from'])->update(['folder' => $to]);
         abort_if($n === 0, 404, 'That folder no longer exists.');
+        // The picture goes with the name (unless the folder is joined into one that already has a picture).
+        $pic = CourseFolder::where('name', $data['from'])->first();
+        if ($pic && $data['from'] !== $to) {
+            $target = CourseFolder::where('name', $to)->first();
+            if ($target?->thumbnail_path) {
+                $pic->thumbnail_path && Storage::disk('public')->delete($pic->thumbnail_path);
+                $pic->delete();
+            } else {
+                $target?->delete();
+                $pic->update(['name' => $to]);
+            }
+        }
 
         return ['folder' => $to, 'courses' => $n];
     }
@@ -386,6 +420,10 @@ class CourseController extends Controller
         abort_if($courses->isEmpty(), 404, 'That folder is not in the bin.');
         foreach ($courses as $course) {
             self::wipe($course);
+        }
+        if (! Course::withTrashed()->where('folder', $data['name'])->exists() && ($pic = CourseFolder::where('name', $data['name'])->first())) {
+            $pic->thumbnail_path && Storage::disk('public')->delete($pic->thumbnail_path);
+            $pic->delete();
         }
 
         return ['courses' => $courses->count()];
