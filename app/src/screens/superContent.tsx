@@ -165,7 +165,7 @@ function DragCard({ id, label, enabled, onStart, onEnd, children }: { id: number
     onDragEnd: () => { lastDragEnd = Date.now(); onEnd(); },
     onTouchStart: touchStart,
     onContextMenu: (e: any) => e.preventDefault(),
-    style: { cursor: 'grab', height: '100%', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' },
+    style: { cursor: 'grab', height: '100%', width: '100%', display: 'flex', flexDirection: 'column', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' },
   }, children);
 }
 
@@ -185,7 +185,7 @@ function DropOn({ dropKey, onDrop, children, style }: { dropKey: string; onDrop:
   if (Platform.OS !== 'web') return <>{children(false)}</>;
   return React.createElement('div', {
     'data-drop': dropKey,
-    style: { height: '100%', ...style },
+    style: { height: '100%', width: '100%', display: 'flex', flexDirection: 'column', ...style },
     onDragOver: (e: any) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) setOver(true); },
     onDragLeave: () => setOver(false),
     onDrop: (e: any) => { e.preventDefault(); setOver(false); const m = /^course:(\d+)$/.exec(e.dataTransfer.getData('text/plain') || ''); if (m) onDrop(Number(m[1])); },
@@ -217,7 +217,8 @@ function ContentCard({ tint, glyph, image, icon, title, meta, status, onPress, b
       </View>
     </>
   );
-  const card = { borderRadius: 22, backgroundColor: '#FFF', overflow: 'hidden' as const, borderWidth: 1, borderColor: colors.line };
+  // Every tile fills its column, at least 200 high, so folders and courses line up.
+  const card = { width: '100%' as const, flexGrow: 1, minHeight: 200, borderRadius: 22, backgroundColor: '#FFF', overflow: 'hidden' as const, borderWidth: 1, borderColor: colors.line };
   // Cards in the bin are not pressable themselves, so their Restore / Delete buttons work.
   if (!onPress) return <View style={card}>{body}</View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [card, { opacity: pressed ? 0.9 : 1 }]}>{body}</Pressable>;
@@ -358,7 +359,7 @@ function CoursesGrid() {
             const pic = picOf(name);
             const tile = (over: boolean) => (
               <Pressable accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => !justDragged() && router.setParams({ folder: name } as any)}
-                style={({ pressed }) => ({ borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 170, padding: pic ? 0 : 16, overflow: 'hidden', justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
+                style={({ pressed }) => ({ width: '100%', flexGrow: 1, borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 200, padding: pic ? 0 : 16, overflow: 'hidden', justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
                 {pic ? (
                   <View style={{ height: 104, backgroundColor: '#FFF' }}>
                     <Image source={{ uri: pic }} resizeMode="cover" style={{ width: '100%', height: '100%', opacity: over || f === 'deleted' ? 0.55 : 1 }} />
