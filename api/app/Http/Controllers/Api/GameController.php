@@ -29,7 +29,9 @@ class GameController extends Controller
     {
         $game = Game::findOrFail($id);
         $user = $request->user();
-        if (! $user->hasRole('super') && ! $game->isVisibleTo($user)) {
+        // A shared link (?s=…) opens the game for anyone signed in, even outside its usual audience.
+        $shared = $game->status === 'live' && is_string($request->query('s')) && hash_equals($game->shareKey(), $request->query('s'));
+        if (! $user->hasRole('super') && ! $shared && ! $game->isVisibleTo($user)) {
             abort(404);
         }
         // Sign only the path, so the link still checks out behind the host's HTTPS proxy.

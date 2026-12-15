@@ -1,6 +1,6 @@
 // Super admin: upload and manage HTML games (order, thumbnail, name, audience, solo/group).
 // Everyone: play an uploaded game full screen inside a locked-down sandbox.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +17,7 @@ import { colors, fonts } from '@/theme/tokens';
 import { ImageHint } from '@/components/ImageHint';
 import { shareGame } from '@/lib/shareGame';
 import { useAuth } from '@/lib/auth';
+import { FULL_STYLE, useFullBox } from '@/lib/useFullBox';
 import { ClassPicker } from './activities';
 
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.noonlearn.app';
@@ -262,14 +263,13 @@ export function GameFormScreen() {
 /* ---------- Player (all roles) ---------- */
 export function GamePlayScreen() {
   const { user: me } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, s } = useLocalSearchParams<{ id: string; s?: string }>();
   const base = useBase();
-  const { data, error } = useApi<{ game: HtmlGame; url: string }>(/^\d+$/.test(String(id)) ? `/games/${id}/play` : null);
-  const back = () => (router.canGoBack() ? router.back() : router.replace(`${base}/games` as any));
-  const full = () => {
-    const el = (globalThis as any).document?.getElementById('noon-game-frame');
-    el?.requestFullscreen?.();
-  };
+  const { data, error } = useApi<{ game: HtmlGame; url: string }>(/^\d+$/.test(String(id)) ? `/games/${id}/play${s ? `?s=${encodeURIComponent(String(s))}` : ''}` : null);
+  // Shared links have no page to go back to: go to the games list (or home) instead.
+  const back = () => (router.canGoBack() ? router.back() : router.replace((['student', 'guest', 'super'].includes(me?.role ?? '') ? `${base}/games` : '/') as any));
+  const box = useRef<any>(null);
+  const fs = useFullBox(box, { landscape: true });
   useEffect(() => { if (data && Platform.OS !== 'web') Linking.openURL(data.url); }, [data]);
 
   return (
@@ -278,8 +278,8 @@ export function GamePlayScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={22} color="#FFF" /></Pressable>
         <T numberOfLines={1} style={{ flex: 1, color: '#FFF', fontFamily: fonts.semibold, fontSize: 17 }}>{data?.game.title ?? 'Game'}</T>
         {data?.game ? <Tag text={MODE_LABEL[data.game.mode]} tone={data.game.mode === 'group' ? 'sky' : 'lav'} /> : null}
-        {data?.game ? <Pressable accessibilityRole="button" accessibilityLabel="Share this game" onPress={() => shareGame(data.game)} style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#25D366', flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="logo-whatsapp" size={18} color="#FFF" /><T style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 13 }}>Share</T></Pressable> : null}
-        {Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={full} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="expand" size={20} color="#FFF" /></Pressable> : null}
+        {data?.game ? <Pressable accessibilityRole="button" accessibilityLabel="Share this game" onPress={() => shareGame({ ...data.game, share_key: data.game.share_key ?? (s ? String(s) : undefined) })} style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#25D366', flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="logo-whatsapp" size={18} color="#FFF" /><T style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 13 }}>Share</T></Pressable> : null}
+        {Platform.OS === 'web' ? <Pressable accessibilityRole="button" accessibilityLabel="Full screen" onPress={fs.enter} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="expand" size={20} color="#FFF" /></Pressable> : null}
       </Row>
       {Platform.OS === 'web' && me?.role === 'guest' ? (
         <Row gap={10} style={{ backgroundColor: '#17315E', paddingHorizontal: 14, paddingVertical: 8, justifyContent: 'space-between' }}>
@@ -291,7 +291,16 @@ export function GamePlayScreen() {
       ) : null}
       {error ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}><T style={{ color: '#FFF', textAlign: 'center' }}>This game is not available right now.</T></View>
         : !data ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><T style={{ color: '#C9D5E6' }}>Loading the game…</T></View>
-        : Platform.OS === 'web' ? (<View style={{ flex: 1 }}>{
+        : Platform.OS === 'web' ? (<View ref={box} style={[{ flex: 1, backgroundColor: '#0E1B33' }, fs.full ? FULL_STYLE as any : null]}>
+          {fs.full ? (
+            <Row style={{ height: 44, paddingHorizontal: 10, justifyContent: 'flex-end' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Exit full screen" onPress={fs.exit}
+                style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.16)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="contract" size={16} color="#FFF" /><T style={{ color: '#FFF', fontSize: 13, fontFamily: fonts.semibold }}>Exit</T>
+              </Pressable>
+            </Row>
+          ) : null}
+          <View style={{ flex: 1 }}>{
           React.createElement('iframe', {
             id: 'noon-game-frame', src: data.url, title: data.game.title,
             // No allow-same-origin: the game gets a blank, separate origin and can't touch the app or its login.
@@ -299,7 +308,7 @@ export function GamePlayScreen() {
             allow: 'autoplay; fullscreen; gamepad', allowFullScreen: true,
             style: { width: '100%', height: '100%', minHeight: 420, border: 0, background: '#FFF', display: 'block' },
           })
-        }</View>) : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}><T style={{ color: '#FFF' }}>The game opened in your browser.</T><Button title="Open again" onPress={() => Linking.openURL(data.url)} /></View>}
+        }</View></View>) : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}><T style={{ color: '#FFF' }}>The game opened in your browser.</T><Button title="Open again" onPress={() => Linking.openURL(data.url)} /></View>}
     </View>
   );
 }

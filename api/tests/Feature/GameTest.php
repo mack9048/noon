@@ -66,9 +66,9 @@ class GameTest extends TestCase
         $mk = fn ($title, $extra) => $this->as($boss)->post('/api/super/games', $extra + ['title' => $title, 'status' => 'live', 'html' => $this->html()], ['Accept' => 'application/json'])->json('id');
         $all = $mk('For all', ['audience' => 'all']);
         $mk('Guests only', ['audience' => 'guests']);
-        $mk('Students only', ['audience' => 'students']);
+        $studentsOnly = $mk('Students only', ['audience' => 'students']);
         $mk('Only institution 2', ['audience' => 'students', 'tenant_ids' => (string) $t2->id]);
-        $mk('Draft', ['audience' => 'all', 'status' => 'draft']);
+        $draft = $mk('Draft', ['audience' => 'all', 'status' => 'draft']);
 
         $student = $this->member($t1, 'student');
         $guest = User::create(['name' => 'G', 'role' => 'guest', 'password' => 'x']);
@@ -82,5 +82,13 @@ class GameTest extends TestCase
         $this->assertStringContainsString('sandbox allow-scripts', $res->headers->get('Content-Security-Policy'));
         $this->get("/api/games/{$all}/file")->assertForbidden(); // without the signature
         $this->assertSame(1, Game::find($all)->plays);
+
+        // A shared link opens a game outside the guest's audience; a wrong key or a draft does not.
+        $this->app['auth']->forgetGuards();
+        $this->as($guest)->getJson("/api/games/{$studentsOnly}/play")->assertNotFound();
+        $key = Game::find($studentsOnly)->shareKey();
+        $this->getJson("/api/games/{$studentsOnly}/play?s=wrongwrongwrong1")->assertNotFound();
+        $this->getJson("/api/games/{$studentsOnly}/play?s={$key}")->assertOk()->assertJsonPath('game.title', 'Students only');
+        $this->getJson("/api/games/{$draft}/play?s=".Game::find($draft)->shareKey())->assertNotFound();
     }
 }

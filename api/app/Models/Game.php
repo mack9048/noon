@@ -40,6 +40,12 @@ class Game extends Model
             ->where(fn ($w) => $w->whereNull('tenant_ids')->orWhereJsonContains('tenant_ids', $user->tenant_id));
     }
 
+    /** Secret part of a share link: anyone holding the link may play this game (while it is live). */
+    public function shareKey(): string
+    {
+        return substr(hash_hmac('sha256', 'game-share:'.$this->id, (string) config('app.key')), 0, 16);
+    }
+
     public function isVisibleTo(User $user): bool
     {
         return static::query()->whereKey($this->id)->visibleTo($user)->exists();
@@ -55,6 +61,7 @@ class Game extends Model
             'mode' => $this->mode,
             'age_group' => $this->age_group,
             'plays' => $this->plays,
+            'share_key' => $this->shareKey(),
         ] + ($admin ? [
             'audience' => $this->audience,
             'tenant_ids' => $this->tenant_ids ?? [],

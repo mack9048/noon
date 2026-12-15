@@ -5,7 +5,7 @@
 const VERSION = 'noon-v5';
 // Only the app's own pages and files are handled. Everything else (the Noon Learn / Noon Buds
 // websites on the same domain, their pages, CSS and images) is left alone.
-const APP_PAGE = /^\/(login|welcome|join|signup|forgot|account|student|teacher|admin|super|guest|parent|app\.html)(\/|$)|^\/(admission|apply)\/[^/]+\/?$/;
+const APP_PAGE = /^\/(g|login|welcome|join|signup|forgot|account|student|teacher|admin|super|guest|parent|app\.html)(\/|$)|^\/(admission|apply)\/[^/]+\/?$/;
 const APP_FILE = /^\/(_expo\/|icons\/|assets\/(node_modules|assets)\/)/;
 const SHELL = ['/app.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 

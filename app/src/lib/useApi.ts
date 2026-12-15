@@ -16,7 +16,7 @@ export function useApi<T>(path: string | null) {
       const res = await api.get<T>(path);
       if (alive.current) setData(res);
     } catch (e: any) {
-      if (alive.current) setError(e?.message ?? 'Something went wrong');
+      if (alive.current) setError(e?.message || 'Something went wrong');
     } finally {
       if (alive.current) setLoading(false);
     }

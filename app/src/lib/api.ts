@@ -44,7 +44,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
 
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.message ?? 'Request failed', data.errors, data.code, data);
+  if (!res.ok) throw new ApiError(res.status, data.message || (res.status === 404 ? 'Not found' : 'Request failed'), data.errors, data.code, data);
   // Laravel API resources wrap payloads in { data: ... }
   return (data && typeof data === 'object' && 'data' in data && Object.keys(data).length <= 3 ? data.data : data) as T;
 }

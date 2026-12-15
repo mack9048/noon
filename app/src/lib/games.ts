@@ -6,6 +6,8 @@ export type GameMode = 'solo' | 'group';
 export type GameAudience = 'all' | 'students' | 'guests';
 export type HtmlGame = {
   id: number; title: string; description: string | null; thumbnail_url: string | null; mode: GameMode; age_group: string | null; plays: number;
+  /** Goes in share links (/g/12?s=…) so the person it is sent to can play it. */
+  share_key?: string;
   // super admin only
   audience?: GameAudience; tenant_ids?: number[]; course_ids?: number[]; status?: 'live' | 'draft'; position?: number; html_size?: number; updated?: string;
 };
