@@ -23,6 +23,18 @@ class CourseFolderTest extends TestCase
         $this->as($t)->putJson("/api/super/courses/{$c['id']}/folder", ['folder' => 'X'])->assertForbidden();
     }
 
+    public function test_super_admin_sets_the_manual_order_of_courses(): void
+    {
+        $boss = User::create(['name' => 'Boss', 'email' => 'boss@x.test', 'password' => 'secret123', 'role' => 'super']);
+        $a = $this->as($boss)->postJson('/api/super/courses', ['title' => 'A', 'category' => 'Arabic', 'status' => 'draft'])->json('id');
+        $b = $this->as($boss)->postJson('/api/super/courses', ['title' => 'B', 'category' => 'Arabic', 'status' => 'draft'])->json('id');
+        $this->postJson('/api/super/courses/reorder', ['ids' => [$b, $a]])->assertOk();
+        $pos = collect($this->getJson('/api/super/courses')->json())->pluck('position', 'id');
+        $this->assertSame([1, 2], [$pos[$b], $pos[$a]]);
+        $t = User::create(['name' => 'T', 'email' => 't@x.test', 'password' => 'secret123', 'role' => 'teacher']);
+        $this->as($t)->postJson('/api/super/courses/reorder', ['ids' => [$a, $b]])->assertForbidden();
+    }
+
     public function test_super_admin_creates_renames_and_deletes_folders(): void
     {
         $boss = User::create(['name' => 'Boss', 'email' => 'boss@x.test', 'password' => 'secret123', 'role' => 'super']);

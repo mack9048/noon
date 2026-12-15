@@ -209,7 +209,7 @@ export function LoginScreen() {
       <Divider text="New to Noon Learn?" />
       <Row gap={10}>
         <Button title="Sign up" kind="ghost" icon="person-add-outline" style={{ flex: 1 }} onPress={() => router.push('/join')} />
-        <Button title="Continue as guest" kind="yellow" icon="arrow-forward" style={{ flex: 1 }} loading={guestBusy} onPress={explore} />
+        <Button title="Guest" kind="yellow" icon="arrow-forward" style={{ flex: 1 }} loading={guestBusy} onPress={explore} />
       </Row>
       <InstallAppButton />
       {DEMO_LOGINS ? <DemoLogins busy={busy} onPick={(l) => submitAs(l, DEMO_PASSWORD)} /> : null}

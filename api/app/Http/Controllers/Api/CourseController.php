@@ -311,7 +311,19 @@ class CourseController extends Controller
 
         return $q->with([...self::WITH, 'madrasa'])->withCount('students')->get()->map(fn (Course $c) => $c->toApp() + [
             'institution' => $c->madrasa?->name, 'deleted_at' => $c->deleted_at?->toIso8601String(), 'folder' => $c->folder, 'students' => $c->students_count,
+            'position' => (int) $c->folder_position, 'created_at' => $c->created_at?->toIso8601String(),
         ]);
+    }
+
+    /** POST /super/courses/reorder {ids: [...]} — the manual order of courses in one folder (or outside folders). */
+    public function superReorder(Request $request)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['integer', 'distinct']]);
+        foreach (array_values($data['ids']) as $i => $id) {
+            Course::withTrashed()->whereKey($id)->update(['folder_position' => $i + 1]);
+        }
+
+        return ['ok' => true];
     }
 
     /** PUT /super/courses/{id}/folder — put a course in a folder (empty name: no folder). */

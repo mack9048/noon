@@ -19,7 +19,24 @@ import { ToolSheet, toolLabel, toolLabels } from './staff';
 import { ActivityChecking, type Activity } from './activities';
 
 type Tab = 'courses' | 'games' | 'activities' | 'resources';
-type SuperCourse = Omit<Course, 'status'> & { status: string; institution?: string | null; deleted_at?: string | null; folder?: string | null };
+type SuperCourse = Omit<Course, 'status'> & { status: string; institution?: string | null; deleted_at?: string | null; folder?: string | null; position?: number; created_at?: string | null };
+
+/* Sorting the Content page, like a folder on a computer. Manual = the order set by dragging. */
+type SortKey = 'manual' | 'az' | 'za' | 'new' | 'old';
+const SORTS: { key: SortKey; label: string }[] = [{ key: 'manual', label: 'My order' }, { key: 'az', label: 'Name A–Z' }, { key: 'za', label: 'Name Z–A' }, { key: 'new', label: 'Newest' }, { key: 'old', label: 'Oldest' }];
+const SORT_KEY = 'noon.contentSort';
+const readSort = (): SortKey => { try { const v = globalThis.localStorage?.getItem(SORT_KEY); return (SORTS.find((x) => x.key === v)?.key) ?? 'manual'; } catch { return 'manual'; } };
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); // Class 2 before Class 10
+const time = (c: SuperCourse) => (c.created_at ? Date.parse(c.created_at) : c.id);
+function sortCourses(list: SuperCourse[], k: SortKey) {
+  const out = [...list];
+  if (k === 'az') return out.sort((a, b) => byName(a.title, b.title));
+  if (k === 'za') return out.sort((a, b) => byName(b.title, a.title));
+  if (k === 'new') return out.sort((a, b) => time(b) - time(a));
+  if (k === 'old') return out.sort((a, b) => time(a) - time(b));
+  // My order: placed courses first in their order, never-placed ones after them (newest first).
+  return out.sort((a, b) => ((a.position || 1e9) - (b.position || 1e9)) || time(b) - time(a));
+}
 type Bin = { deleted_at?: string | null };
 const GLYPH: Record<string, string> = { Arabic: 'ع', Quran: 'ق', Fiqh: 'ف', Seerah: 'س', Hifz: 'ح', Thajweed: 'ت', 'Duas & Adkar': 'د' };
 const TOOL_ICON: Record<string, keyof typeof Ionicons.glyphMap> = { audio: 'headset', chart: 'bar-chart', adkar: 'moon', activity: 'game-controller' };
@@ -247,8 +264,10 @@ function CoursesGrid() {
   const folder = typeof sp.folder === 'string' && sp.folder ? sp.folder : null;
   const inStatus = groups[f];
   // Folders: the courses of the chosen status grouped by folder; open a folder to see its courses.
-  const folders = [...new Set(inStatus.map((c) => c.folder).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b));
-  const rows = folder ? inStatus.filter((c) => c.folder === folder) : inStatus.filter((c) => !c.folder);
+  const [sort, setSortState] = useState<SortKey>(readSort);
+  const setSort = (k: SortKey) => { setSortState(k); try { globalThis.localStorage?.setItem(SORT_KEY, k); } catch { /* private mode */ } };
+  const folders = [...new Set(inStatus.map((c) => c.folder).filter(Boolean) as string[])].sort((a, b) => (sort === 'za' ? byName(b, a) : byName(a, b)));
+  const rows = sortCourses(folder ? inStatus.filter((c) => c.folder === folder) : inStatus.filter((c) => !c.folder), f === 'deleted' && sort === 'manual' ? 'new' : sort);
   const allFolders = [...new Set([...all, ...(bin.data ?? [])].map((c) => c.folder).filter(Boolean) as string[])].sort();
   const [moving, setMoving] = useState<SuperCourse | null>(null);
   const [editing, setEditing] = useState<FolderEdit | null>(null);
@@ -265,6 +284,17 @@ function CoursesGrid() {
   };
   const restoreFolder = async (name: string) => {
     try { const r = await api.post<{ courses: number }>('/super/course-folders/restore', { name }); say(`“${name}” is back with its ${r.courses} course${r.courses === 1 ? '' : 's'}.`); router.setParams({ folder: '', status: 'published' } as any); reload(); } catch (e) { err(e); }
+  };
+  // Drop a course on another course: it goes just before it, and the page switches to "My order".
+  const placeBefore = async (id: number, beforeId: number) => {
+    setDragId(null);
+    if (id === beforeId || !rows.some((c) => c.id === id)) return;
+    const ids = rows.map((c) => c.id).filter((x) => x !== id);
+    ids.splice(ids.indexOf(beforeId), 0, id);
+    const pos = new Map(ids.map((x, i) => [x, i + 1]));
+    live.setData((live.data ?? []).map((c) => (pos.has(c.id) ? { ...c, position: pos.get(c.id) } : c)));
+    if (sort !== 'manual') setSort('manual');
+    try { await api.post('/super/courses/reorder', { ids }); } catch (e) { err(e); live.reload(); }
   };
   const moveTo = async (id: number, to: string | null) => {
     setDragId(null);
@@ -327,6 +357,21 @@ function CoursesGrid() {
       {!folder && f !== 'deleted' && (touch || !dragging) ? (
         <View style={{ flexDirection: 'row', marginBottom: 10 }}>{smallBtn('New folder', 'folder-open-outline', () => setEditing({ mode: 'new' }))}</View>
       ) : null}
+      {rows.length + (folder ? 0 : folders.length) > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+          <Ionicons name="swap-vertical" size={16} color={colors.muted} /><T v="small">Sort:</T>
+          {SORTS.filter((x) => f !== 'deleted' || x.key !== 'manual').map((x) => {
+            const on = (f === 'deleted' && sort === 'manual' ? 'new' : sort) === x.key;
+            return (
+              <Pressable key={x.key} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Sort by ${x.label}`} onPress={() => setSort(x.key)}
+                style={{ height: 32, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: on ? colors.violet : '#FFF', borderWidth: 1, borderColor: on ? colors.violet : colors.line }}>
+                <T style={{ fontSize: 12, fontFamily: fonts.semibold, color: on ? '#FFF' : colors.ink }}>{x.label}</T>
+              </Pressable>
+            );
+          })}
+          {canDrag && rows.length > 1 ? <T v="small" style={{ flexBasis: '100%' }}>{touch ? 'Press and hold a course, then slide it onto another course to put it there.' : 'Drag a course onto another course to put it there.'}</T> : null}
+        </View>
+      ) : null}
       {folder ? (
         <View style={{ gap: 8, marginBottom: 10 }}>
         <Row gap={10}>
@@ -375,7 +420,9 @@ function CoursesGrid() {
             return canDrag ? <DropOn key={`folder-${name}`} dropKey={`folder:${name}`} onDrop={(id) => moveTo(id, name)}>{tile}</DropOn> : <React.Fragment key={`folder-${name}`}>{tile(false)}</React.Fragment>;
           })}
           {rows.map((c) => (
-            <DragCard key={c.id} id={c.id} label={c.title} enabled={canDrag} onStart={setDragId} onEnd={() => setDragId(null)}>
+            <DropOn key={c.id} dropKey={`course:${c.id}`} onDrop={(id) => placeBefore(id, c.id)}>{(overCard) => (
+            <View style={{ flex: 1, borderRadius: 24, borderLeftWidth: overCard && dragId !== c.id ? 4 : 0, borderLeftColor: colors.violet, paddingLeft: overCard && dragId !== c.id ? 4 : 0 }}>
+            <DragCard id={c.id} label={c.title} enabled={canDrag} onStart={setDragId} onEnd={() => setDragId(null)}>
             <ContentCard tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={(c as any).thumbnail_url ?? c.logo_url} title={c.title}
               meta={[`${c.lessons_count} lesson${c.lessons_count === 1 ? '' : 's'}${(c as any).items_count != null && (c as any).items_count !== c.lessons_count ? ` · ${(c as any).items_count} item${(c as any).items_count === 1 ? '' : 's'}` : ''}`, (c as any).empty_lessons_count ? `${(c as any).empty_lessons_count} empty` : null, c.category, c.institution ? `by ${c.institution}` : null, f === 'deleted' && c.deleted_at ? `deleted ${ago(c.deleted_at)}` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : pill(c)}
@@ -386,6 +433,8 @@ function CoursesGrid() {
                     <Ionicons name="folder-outline" size={14} color={colors.violet} /><T style={{ fontSize: 12, fontFamily: fonts.semibold, color: colors.violet }}>{c.folder ? 'Move' : 'Add to folder'}</T>
                   </Pressable>} />
             </DragCard>
+            </View>)}
+            </DropOn>
           ))}
         </Grid>
       )}
