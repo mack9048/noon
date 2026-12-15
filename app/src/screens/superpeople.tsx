@@ -99,14 +99,13 @@ function UserList({ rows, showTenant }: { rows: UserRow[]; showTenant: boolean }
   );
 }
 
-/* ---------- All users: admins, teachers, then students (guests first: a guest is a student on the free app) ---------- */
+/* ---------- Log in as a user: admins, teachers, students of the institutions (no guests) ---------- */
 type Group = 'admins' | 'teachers' | 'students';
 
 export function SuperUsersScreen() {
   const { tenant } = useLocalSearchParams<{ tenant?: string }>();
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<Group>('admins');
-  const [allGuests, setAllGuests] = useState(false);
   const url = (role: string) => {
     const qs = new URLSearchParams({ role });
     if (q.trim()) qs.set('q', q.trim());
@@ -114,15 +113,13 @@ export function SuperUsersScreen() {
     return `/super/users?${qs}`;
   };
   const main = useApi<UserRow[]>(url(group === 'admins' ? 'admin' : group === 'teachers' ? 'teacher' : 'student'));
-  // Guests belong to no institution, so they are not shown inside one institution's people.
-  const guests = useApi<UserRow[]>(group === 'students' && !tenant ? url('guest') : null);
   const tenantName = tenant && main.data?.[0]?.tenant_name;
   const list = (rows: UserRow[] | undefined, empty: string) => (!rows?.length ? <Empty text={empty} /> : <UserList rows={rows} showTenant={!tenant} />);
   return (
     <Screen>
       <Header title={tenantName ? `People · ${tenantName}` : 'Users'} subtitle="Log in as anyone to see the app the way they see it. Every login is recorded." />
       <Segmented value={group} onChange={setGroup} activeColor={colors.violet} options={[
-        { key: 'admins', label: 'Admins' }, { key: 'teachers', label: 'Teachers' }, { key: 'students', label: 'Students' },
+        { key: 'admins', label: 'Admin' }, { key: 'teachers', label: 'Teacher' }, { key: 'students', label: 'Student' },
       ]} />
       <View style={{ height: 10 }} />
       <SearchBox value={q} onChange={setQ} placeholder={group === 'students' ? 'Search name, admission no. or parent phone' : 'Search name, email or phone'} />
@@ -133,22 +130,7 @@ export function SuperUsersScreen() {
         </>
       ) : (
         <>
-          {!tenant ? (
-            <>
-              <T v="h3" style={{ marginTop: 4 }}>Guests <T v="small">· students on the free app</T></T>
-              <View style={{ height: 8 }} />
-              {guests.loading && !guests.data ? <Loading /> : guests.error ? <Empty text={guests.error} />
-                // One guest is enough to see the free app as a guest; the rest only on request or when searching.
-                : list(allGuests || q.trim() ? guests.data : guests.data?.slice(0, 1), 'No guests found.')}
-              {!q.trim() && (guests.data?.length ?? 0) > 1 ? (
-                <Pressable accessibilityRole="button" onPress={() => setAllGuests(!allGuests)} style={{ paddingVertical: 8 }}>
-                  <T style={{ color: colors.violet, fontFamily: fonts.semibold }}>{allGuests ? 'Show one guest' : `Show all ${guests.data!.length} guest accounts`}</T>
-                </Pressable>
-              ) : null}
-              <View style={{ height: 16 }} />
-            </>
-          ) : null}
-          <T v="h3">Institution students</T>
+          <T v="h3">Students</T>
           <T v="small" style={{ marginBottom: 8 }}>Parents use their child's login, so they are shown with the student.</T>
           {main.loading && !main.data ? <Loading /> : main.error ? <Empty text={main.error} /> : list(main.data, 'No students found.')}
         </>
