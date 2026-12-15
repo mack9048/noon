@@ -17,6 +17,7 @@ import { colors, fonts } from '@/theme/tokens';
 import { ImageHint } from '@/components/ImageHint';
 import { shareGame } from '@/lib/shareGame';
 import { useAuth } from '@/lib/auth';
+import { ClassPicker } from './activities';
 
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.noonlearn.app';
 
@@ -129,6 +130,7 @@ export function GameFormScreen() {
   const [tenantIds, setTenantIds] = useState<number[]>([]);
   const [age, setAge] = useState<string>('All ages');
   const [status, setStatus] = useState<'live' | 'draft'>('live');
+  const [classes, setClasses] = useState<number[]>([]);
   const [html, setHtml] = useState<Picked | null>(null);
   const [thumb, setThumb] = useState<Picked | null>(null);
   const [dropThumb, setDropThumb] = useState(false);
@@ -139,7 +141,7 @@ export function GameFormScreen() {
   if (existing && loadedId !== existing.id) {
     setLoadedId(existing.id);
     setTitle(existing.title); setDescription(existing.description ?? ''); setMode(existing.mode); setAudience(existing.audience ?? 'all');
-    setTenantIds(existing.tenant_ids ?? []); setAge(existing.age_group || 'All ages'); setStatus(existing.status ?? 'live');
+    setTenantIds(existing.tenant_ids ?? []); setClasses(existing.course_ids ?? []); setAge(existing.age_group || 'All ages'); setStatus(existing.status ?? 'live');
   }
 
   const pickHtml = async () => {
@@ -165,7 +167,7 @@ export function GameFormScreen() {
     if (!editing && !html) return setErr('Choose the game\'s .html file.');
     setBusy(true);
     try {
-      await saveGame(editing ? Number(id) : null, { title: title.trim(), description: description.trim(), mode, audience, tenant_ids: tenantIds, age_group: age, status }, html, thumb, dropThumb);
+      await saveGame(editing ? Number(id) : null, { title: title.trim(), description: description.trim(), mode, audience, tenant_ids: tenantIds, course_ids: classes, age_group: age, status }, html, thumb, dropThumb);
       router.replace('/super/games' as any);
     } catch (e) { setErr(e instanceof ApiError ? e.friendly : 'Could not save the game.'); } finally { setBusy(false); }
   };
@@ -246,6 +248,8 @@ export function GameFormScreen() {
           </View>
         ) : <T v="small">{audience === 'all' ? 'Every student and every guest.' : 'Only guests exploring the free app (not institution students).'}</T>}
       </Panel>
+
+      {audience !== 'guests' ? <Panel title="Which classes"><ClassPicker value={classes} onChange={setClasses} /></Panel> : null}
 
       <Panel title="Status" style={{ marginBottom: 100 }}>
         <ChoiceChips value={status} onChange={setStatus} options={[{ key: 'live', label: 'Live · players see it' }, { key: 'draft', label: 'Draft · only you' }]} />

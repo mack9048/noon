@@ -18,6 +18,7 @@ class StudyToolController extends Controller
 
         return StudyTool::where('type', $data['type'])
             ->where('status', 'live')
+            ->forClassesOf($request->user())
             ->when($boardId, fn ($q) => $q->where(fn ($w) => $w->whereNull('board_id')->orWhere('board_id', $boardId)))
             ->orderByDesc('is_new')->latest()
             ->get();
@@ -55,7 +56,7 @@ class StudyToolController extends Controller
     {
         $builtIn = ['chart', 'adkar', 'audio', 'activity'];
 
-        return StudyTool::where('status', 'live')->whereNotIn('type', $builtIn)->selectRaw('type, count(*) as count')->groupBy('type')->get()
+        return StudyTool::where('status', 'live')->forClassesOf(request()->user())->whereNotIn('type', $builtIn)->selectRaw('type, count(*) as count')->groupBy('type')->get()
             ->map(fn ($r) => ['type' => $r->type, 'label' => ucwords(str_replace('-', ' ', $r->type)), 'count' => (int) $r->count])->values();
     }
 
@@ -135,8 +136,9 @@ class StudyToolController extends Controller
     private function validated(Request $request, bool $partial = false): array
     {
         $req = $partial ? 'sometimes' : 'required';
+        $classes = $request->has('course_ids') ? ['course_ids' => StudyTool::courseIdsFrom($request)] : [];
 
-        return $request->validate([
+        return $classes + $request->validate([
             'type' => [$req, 'regex:/^[a-z0-9-]{2,30}$/'],
             'title' => [$req, 'string', 'max:200'],
             'author' => ['nullable', 'string', 'max:80'],

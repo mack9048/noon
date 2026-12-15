@@ -162,6 +162,9 @@ class GameController extends Controller
             'html.mimetypes' => 'Choose the game\'s .html file.',
         ]);
         unset($data['html'], $data['thumbnail']);
+        if ($request->has('course_ids')) {
+            $data['course_ids'] = Game::courseIdsFrom($request);
+        }
         if (array_key_exists('tenant_ids', $data)) {
             $data['tenant_ids'] = ! empty($data['tenant_ids']) && ($data['audience'] ?? 'students') !== 'guests' ? array_values(array_unique($data['tenant_ids'])) : null;
         }

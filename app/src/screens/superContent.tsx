@@ -14,8 +14,9 @@ import type { Course, StudyTool, ToolType } from '@/lib/types';
 import type { HtmlGame } from '@/lib/games';
 import { colors, fonts, scriptFont } from '@/theme/tokens';
 import { ToolSheet, toolLabel, toolLabels } from './staff';
+import { ActivityChecking, type Activity } from './activities';
 
-type Tab = 'courses' | 'games' | 'resources';
+type Tab = 'courses' | 'games' | 'activities' | 'resources';
 type SuperCourse = Omit<Course, 'status'> & { status: string; institution?: string | null; deleted_at?: string | null; folder?: string | null };
 type Bin = { deleted_at?: string | null };
 const GLYPH: Record<string, string> = { Arabic: 'ع', Quran: 'ق', Fiqh: 'ف', Seerah: 'س', Hifz: 'ح', Thajweed: 'ت', 'Duas & Adkar': 'د' };
@@ -27,18 +28,18 @@ const ago = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString([],
 export function SuperContentScreen() {
   // The tab and filter live in the address, so Back from an edit page returns to the same list.
   const params = useLocalSearchParams<{ tab?: string }>();
-  const tab: Tab = params.tab === 'games' || params.tab === 'resources' ? params.tab : 'courses';
+  const tab: Tab = params.tab === 'games' || params.tab === 'resources' || params.tab === 'activities' ? params.tab : 'courses';
   const setTab = (t: Tab) => router.setParams({ tab: t, status: undefined } as any);
   const [toolNew, setToolNew] = useState<ToolType | null>(null);
-  const upload = () => (tab === 'courses' ? router.push('/super/courses/new' as any) : tab === 'games' ? router.push('/super/games/new' as any) : setToolNew('audio'));
+  const upload = () => (tab === 'courses' ? router.push('/super/courses/new' as any) : tab === 'games' ? router.push('/super/games/new' as any) : tab === 'activities' ? router.push('/super/activities/new' as any) : setToolNew('audio'));
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
         <T v="h1">Content</T>
-        <Button title={tab === 'courses' ? 'New course' : tab === 'games' ? 'Upload game' : 'Add resource'} icon={tab === 'courses' ? 'add' : 'cloud-upload-outline'} onPress={upload} style={{ height: 44 }} />
+        <Button title={tab === 'courses' ? 'New course' : tab === 'games' ? 'Upload game' : tab === 'activities' ? 'Activity' : 'Add resource'} icon={tab === 'courses' || tab === 'activities' ? 'add' : 'cloud-upload-outline'} onPress={upload} style={{ height: 44 }} />
       </Row>
-      <Tabs value={tab} onChange={setTab} options={[{ key: 'courses', label: 'Courses' }, { key: 'games', label: 'Games' }, { key: 'resources', label: 'Resources' }]} />
-      {tab === 'courses' ? <CoursesGrid /> : tab === 'games' ? <GamesGrid /> : <ResourcesGrid newType={toolNew} onNewDone={() => setToolNew(null)} />}
+      <Tabs value={tab} onChange={setTab} options={[{ key: 'courses', label: 'Courses' }, { key: 'games', label: 'Games' }, { key: 'activities', label: 'Activities' }, { key: 'resources', label: 'Resources' }]} />
+      {tab === 'courses' ? <CoursesGrid /> : tab === 'games' ? <GamesGrid /> : tab === 'activities' ? <ActivitiesGrid /> : <ResourcesGrid newType={toolNew} onNewDone={() => setToolNew(null)} />}
     </Screen>
   );
 }
@@ -315,6 +316,44 @@ function GamesGrid() {
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : g.status === 'live' ? <StatusPill text="Published" tone="green" /> : <StatusPill text="Not published" tone="amber" />}
               onPress={f === 'deleted' ? undefined : () => router.push(`/super/games/${g.id}` as any)}
               bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/games/${g.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/games/${g.id}/forever`); reload(); }} /> : undefined} />
+          ))}
+        </Grid>
+      )}
+    </>
+  );
+}
+
+/* ---------- Activities: HTML / PDF activities per class, and children's work to check ---------- */
+type ActFilter = 'live' | 'draft' | 'check' | 'deleted';
+function ActivitiesGrid() {
+  const live = useApi<Activity[]>('/super/activities');
+  const bin = useApi<Activity[]>('/super/activities?deleted=1');
+  const courses = useApi<SuperCourse[]>('/super/courses');
+  const sp = useLocalSearchParams<{ status?: string }>();
+  const f: ActFilter = (['live', 'draft', 'check', 'deleted'] as const).find((x) => x === sp.status) ?? 'live';
+  const setF = (x: ActFilter) => router.setParams({ status: x } as any);
+  const all = live.data ?? [];
+  const groups = { live: all.filter((a) => a.status === 'live'), draft: all.filter((a) => a.status !== 'live'), deleted: bin.data ?? [] };
+  const waiting = all.reduce((n, a) => n + (a.to_check ?? 0), 0);
+  const reload = () => { live.reload(); bin.reload(); };
+  const tints = [colors.pink, colors.lav, colors.mint, colors.butter, colors.sky];
+  const names = new Map((courses.data ?? []).map((c) => [c.id, c.title]));
+  const classesText = (ids?: number[]) => (!ids?.length ? 'Every class' : ids.length === 1 ? names.get(ids[0]) ?? '1 class' : `${ids.length} classes`);
+  const rows = f === 'check' ? [] : groups[f];
+  return (
+    <>
+      <Chips value={f} onChange={setF} options={[
+        { key: 'live', label: `Published · ${groups.live.length}` }, { key: 'draft', label: `Drafts · ${groups.draft.length}` },
+        { key: 'check', label: `To check · ${waiting}` }, { key: 'deleted', label: `Deleted · ${groups.deleted.length}` },
+      ]} />
+      {f === 'check' ? <ActivityChecking superUser onChanged={reload} /> : (live.loading && !live.data) ? <Loading /> : !rows.length ? <Empty text={f === 'deleted' ? 'The bin is empty.' : 'No activities here. Tap “+ Activity” to add one.'} /> : (
+        <Grid cols={GRID} gap={10}>
+          {rows.map((a, i) => (
+            <ContentCard key={a.id} tint={tints[i % tints.length]} icon="color-palette" image={a.thumbnail_url} title={a.title}
+              meta={[a.subject, [a.has_html ? 'HTML' : null, a.has_pdf ? 'PDF' : null].filter(Boolean).join(' + '), classesText(a.course_ids), f === 'deleted' && a.deleted_at ? `deleted ${ago(a.deleted_at)}` : a.to_check ? `${a.to_check} to check` : null].filter(Boolean).join(' · ')}
+              status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : a.status === 'live' ? <StatusPill text="Published" tone="green" /> : <StatusPill text="Draft" tone="amber" />}
+              onPress={f === 'deleted' ? undefined : () => router.push(`/super/activities/${a.id}` as any)}
+              bin={f === 'deleted' ? <Button title="Restore" kind="ghost" icon="arrow-undo" style={{ height: 36, alignSelf: 'flex-start' }} onPress={async () => { try { await api.post(`/super/activities/${a.id}/restore`); reload(); } catch (e) { err(e); } }} /> : undefined} />
           ))}
         </Grid>
       )}

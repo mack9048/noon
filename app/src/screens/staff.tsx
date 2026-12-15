@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { Button, Card, ErrorBox, GradientCard, Grid, Header, IconButton, Loading, Pill, Row, Screen, Segmented, T, TypeIcon, Empty } from '@/components/ui';
 import { Field } from './auth';
+import { ClassPicker } from './activities';
 import { api, USE_MOCK } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
@@ -242,6 +243,7 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
   const activity = type === 'activity';
   const [newKind, setNewKind] = useState('');
   const [isNew, setIsNew] = useState(tool?.is_new ?? true);
+  const [classes, setClasses] = useState<number[]>((tool as any)?.course_ids ?? []);
   const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -252,7 +254,7 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
   const save = async (status: 'draft' | 'live') => {
     setBusy(true); setErr('');
     try {
-      let body: any = { type: newKind.trim() ? toolSlug(newKind) : type, title, is_new: isNew, status, ...(audio ? { author } : {}) };
+      let body: any = { type: newKind.trim() ? toolSlug(newKind) : type, title, is_new: isNew, status, course_ids: classes.join(','), ...(audio ? { author } : {}) };
       if (file && !USE_MOCK) {
         const fd = new FormData();
         Object.entries(body).forEach(([k, v]) => fd.append(k, String(v === true ? 1 : v === false ? 0 : v)));
@@ -281,6 +283,10 @@ export function ToolSheet({ tool, defaultType, onClose, onSaved, onDelete }: { t
           <Ionicons name="cloud-upload-outline" size={24} color="#F2B518" />
           <View style={{ flex: 1 }}><T v="h3">{file ? file.name : tool ? 'Replace file' : 'Upload file'}</T><T v="small">{audio ? 'MP3, M4A, AAC, OGG or WAV · up to 100 MB' : activity ? 'One HTML file (e.g. Writing Board, Scoreboard, Pick Wheel) · up to 5 MB' : 'PDF, JPG or PNG · up to 20 MB'}</T></View>
         </Card>
+        <View style={{ gap: 6 }}>
+          <T style={{ fontFamily: fonts.semibold }}>Which classes</T>
+          <ScrollView style={{ maxHeight: 220 }}><ClassPicker value={classes} onChange={setClasses} /></ScrollView>
+        </View>
         <Row><T style={{ flex: 1 }}>Show “New” tag to students</T><Switch value={isNew} onValueChange={setIsNew} trackColor={{ true: colors.green, false: '#C3D3D8' }} thumbColor="#FFF" /></Row>
         {err ? <T style={{ color: colors.red }}>{err}</T> : null}
         <Row>

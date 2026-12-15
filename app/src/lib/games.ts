@@ -7,7 +7,7 @@ export type GameAudience = 'all' | 'students' | 'guests';
 export type HtmlGame = {
   id: number; title: string; description: string | null; thumbnail_url: string | null; mode: GameMode; age_group: string | null; plays: number;
   // super admin only
-  audience?: GameAudience; tenant_ids?: number[]; status?: 'live' | 'draft'; position?: number; html_size?: number; updated?: string;
+  audience?: GameAudience; tenant_ids?: number[]; course_ids?: number[]; status?: 'live' | 'draft'; position?: number; html_size?: number; updated?: string;
 };
 export type Picked = { uri: string; name?: string; mimeType?: string; size?: number; file?: File };
 
@@ -22,7 +22,7 @@ const append = (fd: FormData, key: string, f: Picked) => {
 
 /** Create (no id) or update a game. Files are optional when updating. */
 export async function saveGame(id: number | null, fields: {
-  title: string; description: string; mode: GameMode; audience: GameAudience; tenant_ids: number[]; age_group: string; status: 'live' | 'draft';
+  title: string; description: string; mode: GameMode; audience: GameAudience; tenant_ids: number[]; course_ids: number[]; age_group: string; status: 'live' | 'draft';
 }, html?: Picked | null, thumbnail?: Picked | null, removeThumbnail = false) {
   const fd = new FormData();
   fd.append('title', fields.title);
@@ -30,6 +30,7 @@ export async function saveGame(id: number | null, fields: {
   fd.append('mode', fields.mode);
   fd.append('audience', fields.audience);
   fd.append('tenant_ids', fields.audience === 'students' ? fields.tenant_ids.join(',') : '');
+  fd.append('course_ids', fields.audience === 'guests' ? '' : fields.course_ids.join(','));
   fd.append('age_group', fields.age_group === 'All ages' ? '' : fields.age_group);
   fd.append('status', fields.status);
   if (html) append(fd, 'html', html);

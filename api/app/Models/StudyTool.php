@@ -2,17 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ForClasses;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
 class StudyTool extends Model
 {
-    use SoftDeletes;
+    use ForClasses, SoftDeletes;
 
-    protected $fillable = ['type', 'title', 'author', 'file_path', 'is_new', 'status', 'board_id', 'views'];
+    protected $fillable = ['type', 'title', 'author', 'file_path', 'is_new', 'status', 'board_id', 'course_ids', 'views'];
 
-    protected $casts = ['is_new' => 'boolean'];
+    protected $casts = ['is_new' => 'boolean', 'course_ids' => 'array'];
 
     protected $appends = ['file_url'];
 

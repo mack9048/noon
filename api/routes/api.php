@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AdmissionController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
@@ -75,6 +76,11 @@ Route::get('/shop/files/{id}', [ShopController::class, 'file'])->whereNumber('id
 Route::get('/site/content', [SiteController::class, 'content']);
 // An uploaded HTML game; only reachable through the short-lived signed link from /games/{id}/play.
 Route::get('/games/{id}/file', [GameController::class, 'file'])->whereNumber('id')->name('games.file')->middleware('signed:relative');
+// Activities (signed, sandboxed): the page with the Noon kit, its printable PDF, and the children's hand-ins.
+Route::get('/activities/{id}/page', [ActivityController::class, 'html'])->whereNumber('id')->name('activities.html')->middleware('signed:relative');
+Route::get('/activities/{id}/pdf', [ActivityController::class, 'pdf'])->whereNumber('id')->name('activities.pdf')->middleware('signed:relative');
+Route::get('/activity-submissions/{id}/view', [ActivityController::class, 'subView'])->whereNumber('id')->name('activity-submissions.view')->middleware('signed:relative');
+Route::get('/activity-submissions/{id}/file', [ActivityController::class, 'subFile'])->whereNumber('id')->name('activity-submissions.file')->middleware('signed:relative');
 // HTML lesson content; only through the short-lived signed link from /course-items/{item}/open.
 Route::get('/course-items/{id}/html', [CourseBuilderController::class, 'html'])->whereNumber('id')->name('course-items.html')->middleware('signed:relative');
 Route::get('/study-tools/{id}/html', [StudyToolController::class, 'html'])->whereNumber('id')->name('study-tools.html')->middleware('signed:relative');
@@ -140,6 +146,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/learn/{type}/{id}', [LearnController::class, 'show'])->whereIn('type', ['subject', 'course'])->whereNumber('id');
 
     Route::get('/games', [GameController::class, 'index']);
+    Route::get('/activities', [ActivityController::class, 'index']);
+    Route::get('/activities/{id}', [ActivityController::class, 'show'])->whereNumber('id');
+    Route::post('/activities/{id}/submit', [ActivityController::class, 'submit'])->whereNumber('id')->middleware('throttle:20,1');
+    Route::middleware(['role:teacher,admin', 'tenant'])->group(function () {
+        Route::get('/activity-submissions', [ActivityController::class, 'staffIndex']);
+        Route::get('/activity-submissions/{id}/open', [ActivityController::class, 'staffOpen'])->whereNumber('id');
+        Route::post('/activity-submissions/{id}/review', [ActivityController::class, 'review'])->whereNumber('id');
+    });
     Route::get('/games/{id}/play', [GameController::class, 'play'])->whereNumber('id');
 
     Route::get('/study-tools/types', [StudyToolController::class, 'types']);
@@ -369,6 +383,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::put('/shop/orders/{id}', [ShopAdminController::class, 'updateOrder'])->whereNumber('id');
         Route::get('/shop/settings', [ShopAdminController::class, 'settings']);
         Route::post('/shop/settings', [ShopAdminController::class, 'updateSettings']);
+        Route::get('/activities', [ActivityController::class, 'adminIndex']);
+        Route::get('/activity-submissions', [ActivityController::class, 'staffIndex']);
+        Route::get('/activity-submissions/{id}/open', [ActivityController::class, 'staffOpen'])->whereNumber('id');
+        Route::post('/activity-submissions/{id}/review', [ActivityController::class, 'review'])->whereNumber('id');
+        Route::post('/activities', [ActivityController::class, 'store']);
+        Route::get('/activities/{id}', [ActivityController::class, 'adminShow'])->whereNumber('id');
+        Route::post('/activities/{id}', [ActivityController::class, 'update'])->whereNumber('id');
+        Route::delete('/activities/{id}', [ActivityController::class, 'destroy'])->whereNumber('id');
+        Route::post('/activities/{id}/restore', [ActivityController::class, 'restore'])->whereNumber('id');
         Route::get('/games', [GameController::class, 'adminIndex']);
         Route::post('/games', [GameController::class, 'store']);
         Route::post('/games/reorder', [GameController::class, 'reorder']);

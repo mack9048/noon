@@ -65,6 +65,12 @@ export function TeacherClassesScreen() {
           <ChoiceChips value={f} onChange={setF} options={['All', ...subjects].map((k) => ({ key: k, label: k === 'All' ? `All classes · ${list.length}` : k }))} />
         </View>
       ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Activities to check" onPress={() => router.push('/teacher/activities' as any)}
+        style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: colors.pink[0] }}>
+        <Ionicons name="color-palette" size={22} color={colors.pink[1]} />
+        <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>Activities to check</T><T v="small">Children's activities: mark with the pen, give marks, a comment or a voice note</T></View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
       <View style={{ gap: 12, marginTop: 12 }}>
         {loading && !data ? <T v="small">Loading…</T> : !shown.length ? (
           <Card><T v="small">No classes yet. Your institution office adds you to a batch as class teacher or subject teacher.</T></Card>

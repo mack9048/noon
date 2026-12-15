@@ -215,16 +215,27 @@ export function ClassroomScreen() {
         </Pressable>
       )}
 
-      {/* My Subjects: the course's subjects, then the madrasa's own subjects, Puzzle and Report. */}
+      {/* Subjects of the class, then Activities · Study Tools · Games · Report. */}
       {noCourse && !subjects.length ? null : (
         <View style={{ marginTop: 20, gap: 12 }}>
-          <T style={{ fontFamily: fonts.semibold, fontSize: 18, letterSpacing: 1.5, textAlign: 'center', color: colors.ink }}>MY SUBJECTS</T>
           {course && !cdet.data && cdet.loading ? <Loading /> : (
             <>
-              <SubjectTilesOrEmpty c={course && !liveCourse ? cdet.data ?? null : null} extra={[
-                <AppTile key="puzzle" label="Games" icon="game-controller" g={G.green} tint={pale(G.green)} height={130} onPress={() => router.push(`${base}/games` as any)} />,
-                <AppTile key="report" label="Report" icon="bar-chart" g={G.blue} tint={pale(G.blue)} height={130} onPress={() => router.push(`${base}/performance` as any)} />,
-              ]} />
+              {course && !liveCourse && cdet.data ? (
+                <>
+                  <T style={{ fontFamily: fonts.semibold, fontSize: 18, letterSpacing: 1.5, textAlign: 'center', color: colors.ink }}>SUBJECTS</T>
+                  <SubjectTilesOrEmpty c={cdet.data} extra={[]} />
+                  <View style={{ height: 2, borderRadius: 1, backgroundColor: 'rgba(16,48,58,0.12)', marginVertical: 4, marginHorizontal: 4 }} />
+                </>
+              ) : null}
+              {/* Activities, study tools, games (each chosen per class by the office) and the report. */}
+              <Grid cols={{ phone: 2, tablet: 4, desktop: 4 }} gap={12}>
+                {[
+                  <AppTile key="act" label="Activities" icon="color-palette" g={G.pink} tint={pale(G.pink)} height={120} onPress={() => router.push(`${base}/activities` as any)} />,
+                  <AppTile key="tools" label="Study Tools" icon="book" g={G.orange} tint={pale(G.orange)} height={120} onPress={() => router.push(`${base}/tools/chart` as any)} />,
+                  <AppTile key="games" label="Games" icon="game-controller" g={G.green} tint={pale(G.green)} height={120} onPress={() => router.push(`${base}/games` as any)} />,
+                  <AppTile key="report" label="Report" icon="bar-chart" g={G.blue} tint={pale(G.blue)} height={120} onPress={() => router.push(`${base}/performance` as any)} />,
+                ]}
+              </Grid>
               {/* Class-wide games, questions and exams (resource lessons outside any subject). */}
               {cdet.data && !liveCourse ? <ClassResources c={cdet.data} /> : null}
             </>
@@ -345,7 +356,7 @@ export function ExploreScreen() {
       <TileRows cols={4} gap={8}>
         <IconTile gradient={['#3DD9A8', '#0E7A50']} icon="flower-outline" label="Adkar" onPress={go('/tools/adkar')} />
         <IconTile gradient={['#FFD25A', '#F08A24']} icon="stats-chart" label="Charts" onPress={go('/tools/chart')} />
-        <IconTile gradient={['#B05CF0', '#7B2FD8']} icon="game-controller-outline" label="Activities" onPress={go('/tools/activity')} />
+        <IconTile gradient={['#B05CF0', '#7B2FD8']} icon="color-palette-outline" label="Activities" onPress={go('/activities')} />
         {(customTypes.data ?? []).map((c) => <IconTile key={c.type} gradient={['#7D9BFF', '#4255E0']} icon="apps-outline" label={c.label} onPress={go(`/tools/${c.type}`)} />)}
         <IconTile gradient={['#FFB547', '#E07B0E']} icon="storefront-outline" label="Shop" onPress={go('/shop')} />
       </TileRows>

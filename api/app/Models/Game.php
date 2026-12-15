@@ -2,23 +2,24 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ForClasses;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Game extends Model
 {
-    use SoftDeletes;
+    use ForClasses, SoftDeletes;
 
     public const MODES = ['solo', 'group'];
 
     public const AUDIENCES = ['all', 'students', 'guests'];
 
-    protected $fillable = ['title', 'description', 'html_path', 'html_size', 'thumbnail_url', 'mode', 'audience', 'tenant_ids', 'age_group', 'status', 'position', 'plays', 'created_by'];
+    protected $fillable = ['title', 'description', 'html_path', 'html_size', 'thumbnail_url', 'mode', 'audience', 'tenant_ids', 'course_ids', 'age_group', 'status', 'position', 'plays', 'created_by'];
 
     protected function casts(): array
     {
-        return ['tenant_ids' => 'array', 'position' => 'integer', 'plays' => 'integer', 'html_size' => 'integer'];
+        return ['tenant_ids' => 'array', 'course_ids' => 'array', 'position' => 'integer', 'plays' => 'integer', 'html_size' => 'integer'];
     }
 
     /** Live games this person may play, in display order. */
@@ -27,6 +28,9 @@ class Game extends Model
         $q->where('status', 'live')->orderBy('position')->orderBy('id');
         if ($user->hasRole('super')) {
             return $q;
+        }
+        if (! $user->hasRole('admin', 'teacher')) {
+            $q->forClassesOf($user); // limited to chosen classes
         }
         if (! $user->tenant_id) {
             return $q->whereIn('audience', ['all', 'guests']);
@@ -54,6 +58,7 @@ class Game extends Model
         ] + ($admin ? [
             'audience' => $this->audience,
             'tenant_ids' => $this->tenant_ids ?? [],
+            'course_ids' => $this->course_ids ?? [],
             'status' => $this->status,
             'position' => $this->position,
             'html_size' => $this->html_size,

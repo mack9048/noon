@@ -93,3 +93,10 @@ Not yet done / unverified: see final report.
 - Content → Courses: "New folder" (name + pick courses), inside a folder: "Add courses", "Rename", "Delete folder" (courses are kept, they move back to the main list). Single-course "Add to folder / Move" sheet unchanged.
 - API (super): POST/PUT/DELETE /super/course-folders. Server update 44.
 - Fixed: leaving a folder set the URL param to "undefined" (now cleared with '').
+
+## Activities (2026-12-15)
+- New library like Games: super Content → Activities tab (+ Activity): HTML file (done in the app) and/or PDF (to print), subject, picture, which classes, live/draft. Tab chips: Published / Drafts / To check / Deleted.
+- Students: Classroom row under Subjects → Activities · Study Tools · Games · Report. Activities list (To do / Waiting / Checked / Do it again). Activity page: the HTML runs with the Noon kit (✏️ pen, 8 colours, size, type words, eraser, undo, clear, ✋), "Send to teacher" (a finished copy: typed answers, colours, canvases and drawing kept, scripts removed), "Upload my work" (photo/PDF of paper), "Download PDF" / "Print / Save PDF".
+- Teachers (Classes → Activities to check; admin More; super Content → Activities → To check): open the work, mark with the red pen, marks / out of, comment, voice note (recorded in the browser), Checked or Ask to redo. Photos open as a page the teacher can draw on.
+- Which classes: games, study tools and activities can be limited to chosen classes (course_ids; empty = every class).
+- Server: migration 003800, ActivityController, resources/kit/activity-kit.js (deploy zip must include resources/kit). Update 44.
