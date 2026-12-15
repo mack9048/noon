@@ -107,3 +107,4 @@ Not yet done / unverified: see final report.
 - Delete folder: the folder and all its courses go to the Recycle bin together (students cannot open them meanwhile). In the bin, open the folder → Restore folder (everything back as it was) or Delete folder for good.
 - Delete for good (course, folder, game, resource) needs DELETE typed in; the server also checks `confirm=DELETE` for courses and folders.
 - Computer: drag a course card onto a folder (or onto the folder chips / “No folder” bar that appears while dragging) to move it. Phone: the Move / Add to folder button.
+- Phone / tablet: press and hold a course card (about half a second), then slide it onto a folder, or onto the folder bar that appears at the bottom, and let go. A normal swipe still scrolls.

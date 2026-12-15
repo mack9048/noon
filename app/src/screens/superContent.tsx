@@ -90,21 +90,100 @@ export function TypeToDelete({ open, title, text, onClose, onConfirm }: { open: 
   );
 }
 
-/** Web (computer): a course card you can pick up with the mouse… */
-function DragCard({ id, onStart, onEnd, children }: { id: number; onStart: (id: number) => void; onEnd: () => void; children: React.ReactNode }) {
-  if (Platform.OS !== 'web') return <>{children}</>;
+/*
+ * Moving a course onto a folder by dragging.
+ *  - Computer: the browser's own drag and drop (mouse).
+ *  - Phone / tablet: press and hold a course card, then slide it onto a folder and let go.
+ * Drop places register here by key; a touch drag tells them when the finger is over them.
+ */
+const dropTargets = new Map<string, (id: number) => void>();
+const TOUCH_OVER = 'noon-touch-over';
+let lastDragEnd = 0;
+/** True just after a drag ends, so letting go does not also open the course. */
+const justDragged = () => Date.now() - lastDragEnd < 700;
+
+function DragCard({ id, label, enabled, onStart, onEnd, children }: { id: number; label: string; enabled: boolean; onStart: (id: number) => void; onEnd: () => void; children: React.ReactNode }) {
+  if (Platform.OS !== 'web' || !enabled) return <>{children}</>;
+  const touchStart = (e: any) => {
+    const t = e.touches?.[0];
+    if (!t || e.touches.length > 1) return;
+    const x0 = t.clientX, y0 = t.clientY;
+    let ghost: HTMLDivElement | null = null;
+    let over: string | null = null;
+    const findTarget = (x: number, y: number) => {
+      if (ghost) ghost.style.display = 'none';
+      const el = document.elementFromPoint(x, y) as HTMLElement | null;
+      if (ghost) ghost.style.display = 'flex';
+      return el?.closest('[data-drop]')?.getAttribute('data-drop') ?? null;
+    };
+    const move = (ev: TouchEvent) => {
+      const p = ev.touches[0];
+      if (!ghost) { if (Math.abs(p.clientX - x0) > 10 || Math.abs(p.clientY - y0) > 10) cleanup(); return; } // a normal scroll
+      ev.preventDefault();
+      ghost.style.transform = `translate(${p.clientX - 70}px, ${p.clientY - 28}px)`;
+      const k = findTarget(p.clientX, p.clientY);
+      if (k !== over) { over = k; window.dispatchEvent(new CustomEvent(TOUCH_OVER, { detail: k })); }
+    };
+    const end = (ev: TouchEvent) => {
+      if (ghost) {
+        ev.preventDefault();
+        const p = ev.changedTouches[0];
+        const k = p ? findTarget(p.clientX, p.clientY) : null;
+        lastDragEnd = Date.now();
+        if (k) dropTargets.get(k)?.(id);
+        else onEnd();
+      }
+      cleanup();
+    };
+    const timer = setTimeout(() => {
+      ghost = document.createElement('div');
+      ghost.textContent = `📁  ${label}`;
+      Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', zIndex: '9999', display: 'flex', alignItems: 'center', maxWidth: '220px', padding: '10px 14px', borderRadius: '16px',
+        background: '#5B43E0', color: '#FFF', font: '600 14px system-ui, sans-serif', boxShadow: '0 10px 30px rgba(0,0,0,.25)', pointerEvents: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        transform: `translate(${x0 - 70}px, ${y0 - 28}px)` });
+      document.body.appendChild(ghost);
+      (navigator as any).vibrate?.(25);
+      onStart(id);
+    }, 380);
+    const cleanup = () => {
+      clearTimeout(timer);
+      ghost?.remove(); ghost = null;
+      window.dispatchEvent(new CustomEvent(TOUCH_OVER, { detail: null }));
+      document.removeEventListener('touchmove', move as any);
+      document.removeEventListener('touchend', end as any);
+      document.removeEventListener('touchcancel', cancel as any);
+    };
+    const cancel = () => { if (ghost) onEnd(); cleanup(); };
+    document.addEventListener('touchmove', move as any, { passive: false });
+    document.addEventListener('touchend', end as any, { passive: false });
+    document.addEventListener('touchcancel', cancel as any);
+  };
   return React.createElement('div', {
     draggable: true, title: 'Drag onto a folder to move it',
     onDragStart: (e: any) => { e.dataTransfer.setData('text/plain', `course:${id}`); e.dataTransfer.effectAllowed = 'move'; onStart(id); },
-    onDragEnd: onEnd, style: { cursor: 'grab', height: '100%' },
+    onDragEnd: () => { lastDragEnd = Date.now(); onEnd(); },
+    onTouchStart: touchStart,
+    onContextMenu: (e: any) => e.preventDefault(),
+    style: { cursor: 'grab', height: '100%', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' },
   }, children);
 }
 
-/** …and a place to drop it (a folder, or “No folder”). */
-function DropOn({ onDrop, children, style }: { onDrop: (id: number) => void; children: (over: boolean) => React.ReactNode; style?: any }) {
+/** A place to drop a course (a folder, or “No folder”). */
+function DropOn({ dropKey, onDrop, children, style }: { dropKey: string; onDrop: (id: number) => void; children: (over: boolean) => React.ReactNode; style?: any }) {
   const [over, setOver] = useState(false);
+  const ref = React.useRef(onDrop);
+  ref.current = onDrop;
+  React.useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const fn = (id: number) => ref.current(id);
+    dropTargets.set(dropKey, fn);
+    const hover = (e: Event) => setOver((e as CustomEvent).detail === dropKey);
+    window.addEventListener(TOUCH_OVER, hover);
+    return () => { if (dropTargets.get(dropKey) === fn) dropTargets.delete(dropKey); window.removeEventListener(TOUCH_OVER, hover); };
+  }, [dropKey]);
   if (Platform.OS !== 'web') return <>{children(false)}</>;
   return React.createElement('div', {
+    'data-drop': dropKey,
     style: { height: '100%', ...style },
     onDragOver: (e: any) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) setOver(true); },
     onDragLeave: () => setOver(false),
@@ -173,7 +252,8 @@ function CoursesGrid() {
   const [dragId, setDragId] = useState<number | null>(null);
   const { device } = useLayout();
   const dragging = dragId != null ? all.find((c) => c.id === dragId) ?? null : null;
-  const canDrag = Platform.OS === 'web' && device !== 'phone' && f !== 'deleted';
+  const canDrag = Platform.OS === 'web' && f !== 'deleted';
+  const touch = device === 'phone' || (Platform.OS === 'web' && typeof window !== 'undefined' && 'ontouchstart' in window && !window.matchMedia?.('(pointer: fine)').matches);
   const dropFolder = async (name: string) => {
     const n = all.filter((c) => c.folder === name).length;
     if (!(await confirmBox(`Move the folder “${name}” and its ${n} course${n === 1 ? '' : 's'} to the Recycle bin?\n\nStudents cannot open them while they are in the bin. You can restore the whole folder from the Recycle bin at any time.`, { yes: 'Move to Recycle bin', danger: true }))) return;
@@ -206,19 +286,20 @@ function CoursesGrid() {
       <TypeToDelete open={!!forever} title={`Delete the folder “${forever}” for good?`} text={`All ${bin.data?.filter((c) => c.folder === forever).length ?? 0} courses in it are removed with their lessons and files, and cannot be brought back.`}
         onClose={() => setForever(null)} onConfirm={async (typed) => { await api.del(`/super/course-folders/forever?name=${encodeURIComponent(forever ?? '')}&confirm=${encodeURIComponent(typed)}`); say('Deleted for good.'); router.setParams({ folder: '' } as any); reload(); }} />
       {f === 'deleted' && !folder ? <T v="small" style={{ marginBottom: 8 }}>Deleted courses and folders wait here. Restore brings them back; Delete removes them for good (you must type DELETE).</T> : null}
-      {canDrag && !dragging ? <T v="small" style={{ marginBottom: 8 }}>Tip: drag a course with the mouse and drop it on a folder to move it.</T> : null}
+      {canDrag && (touch || !dragging) ? <T v="small" style={{ marginBottom: 8 }}>{touch ? 'Tip: press and hold a course, then slide it onto a folder to move it.' : 'Tip: drag a course with the mouse and drop it on a folder to move it.'}</T> : null}
       {dragging ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 10, borderRadius: 18, backgroundColor: '#F1EEFD', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.violet, marginBottom: 10 }}>
+        <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 10, borderRadius: 18, backgroundColor: '#F1EEFD', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.violet, marginBottom: 10 },
+          touch ? ({ position: 'fixed', left: 12, right: 12, bottom: 96, zIndex: 60, marginBottom: 0, boxShadow: '0 10px 30px rgba(0,0,0,.18)' } as any) : null]}>
           <T v="small" style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>Drop “{dragging.title}” on:</T>
           {allFolders.filter((x) => x !== dragging.folder).map((x) => (
-            <DropOn key={x} onDrop={(id) => moveTo(id, x)}>{(over) => (
+            <DropOn key={x} dropKey={`chip:${x}`} onDrop={(id) => moveTo(id, x)}>{(over) => (
               <View style={{ height: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: over ? colors.violet : '#FFF' }}>
                 <Ionicons name="folder" size={15} color={over ? '#FFF' : colors.violet} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: over ? '#FFF' : colors.lav[1] }}>{x}</T>
               </View>)}
             </DropOn>
           ))}
           {dragging.folder ? (
-            <DropOn onDrop={(id) => moveTo(id, null)}>{(over) => (
+            <DropOn dropKey="chip:" onDrop={(id) => moveTo(id, null)}>{(over) => (
               <View style={{ height: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: over ? colors.ink : '#FFF' }}>
                 <Ionicons name="exit-outline" size={15} color={over ? '#FFF' : colors.ink} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: over ? '#FFF' : colors.ink }}>No folder</T>
               </View>)}
@@ -229,7 +310,7 @@ function CoursesGrid() {
       {f === 'pending' && rows.length ? <Button title="Open approvals" icon="checkmark-done" kind="ghost" style={{ alignSelf: 'flex-start', height: 40, marginBottom: 8 }} onPress={() => router.push('/super/approvals' as any)} /> : null}
       <FolderSheet course={moving} folders={allFolders} onClose={(changed) => { setMoving(null); if (changed) reload(); }} />
       <FolderEditor edit={editing} courses={all} folders={allFolders} onClose={(to) => { setEditing(null); if (to !== undefined) { reload(); if (to) router.setParams({ folder: to } as any); } }} />
-      {!folder && f !== 'deleted' && !dragging ? (
+      {!folder && f !== 'deleted' && (touch || !dragging) ? (
         <View style={{ flexDirection: 'row', marginBottom: 10 }}>{smallBtn('New folder', 'folder-open-outline', () => setEditing({ mode: 'new' }))}</View>
       ) : null}
       {folder ? (
@@ -260,7 +341,7 @@ function CoursesGrid() {
           {(folder ? [] : folders).map((name) => {
             const list = inStatus.filter((c) => c.folder === name);
             const tile = (over: boolean) => (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => router.setParams({ folder: name } as any)}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => !justDragged() && router.setParams({ folder: name } as any)}
                 style={({ pressed }) => ({ borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 170, padding: 16, justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
                 <Ionicons name={over ? 'folder-open' : 'folder'} size={44} color={f === 'deleted' ? colors.muted : colors.violet} />
                 <View style={{ gap: 2 }}>
@@ -269,14 +350,14 @@ function CoursesGrid() {
                 </View>
               </Pressable>
             );
-            return canDrag ? <DropOn key={`folder-${name}`} onDrop={(id) => moveTo(id, name)}>{tile}</DropOn> : <React.Fragment key={`folder-${name}`}>{tile(false)}</React.Fragment>;
+            return canDrag ? <DropOn key={`folder-${name}`} dropKey={`folder:${name}`} onDrop={(id) => moveTo(id, name)}>{tile}</DropOn> : <React.Fragment key={`folder-${name}`}>{tile(false)}</React.Fragment>;
           })}
           {rows.map((c) => (
-            <DragCard key={c.id} id={c.id} onStart={canDrag ? setDragId : () => {}} onEnd={() => setDragId(null)}>
+            <DragCard key={c.id} id={c.id} label={c.title} enabled={canDrag} onStart={setDragId} onEnd={() => setDragId(null)}>
             <ContentCard tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={(c as any).thumbnail_url ?? c.logo_url} title={c.title}
               meta={[`${c.lessons_count} lesson${c.lessons_count === 1 ? '' : 's'}${(c as any).items_count != null && (c as any).items_count !== c.lessons_count ? ` · ${(c as any).items_count} item${(c as any).items_count === 1 ? '' : 's'}` : ''}`, (c as any).empty_lessons_count ? `${(c as any).empty_lessons_count} empty` : null, c.category, c.institution ? `by ${c.institution}` : null, f === 'deleted' && c.deleted_at ? `deleted ${ago(c.deleted_at)}` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : pill(c)}
-              onPress={f === 'deleted' ? undefined : () => router.push((f === 'pending' ? '/super/approvals' : `/super/courses/${c.id}`) as any)}
+              onPress={f === 'deleted' ? undefined : () => !justDragged() && router.push((f === 'pending' ? '/super/approvals' : `/super/courses/${c.id}`) as any)}
               bin={f === 'deleted' ? <BinActions name={c.title} onRestore={async () => { await api.post(`/super/courses/${c.id}/restore`); say(`“${c.title}” is back as a draft${c.folder ? ` in “${c.folder}”` : ''}. Publish it again when ready.`); reload(); }} onForever={async (typed) => { await api.del(`/super/courses/${c.id}/forever?confirm=${encodeURIComponent(typed)}`); reload(); }} />
                 : <Pressable accessibilityRole="button" accessibilityLabel={`Move ${c.title} to a folder`} onPress={() => setMoving(c)}
                     style={{ alignSelf: 'flex-start', height: 32, borderRadius: 16, paddingHorizontal: 12, backgroundColor: '#F1EEFD', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
