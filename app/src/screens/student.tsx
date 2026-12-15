@@ -1,5 +1,6 @@
 // Student screens from the design canvas: My Classroom, AI tutor, Salah report, profile,
 // fees, attendance, audio books, settings and help.
+import { ChangeInstitution } from '@/components/InstitutionPicker';
 import { NooniChat } from '@/components/Nooni';
 import { money } from '@/lib/money';
 import React, { useState } from 'react';
@@ -272,6 +273,10 @@ export function SettingsScreen() {
           <Avatar name={user.parent.name} tint={pastel.white} /><View style={{ flex: 1 }}><T v="h3">{user.parent.name}</T><T v="small">Parent account{user.parent.phone ? ` · +${user.parent.phone}` : ''}</T></View>
         </Card>
       ) : null}
+      {user?.role === 'student' ? (<>
+        <Section title="Institution" />
+        <Card style={{ paddingVertical: 2 }}><ChangeInstitution /></Card>
+      </>) : null}
       <Section title="Account" />
       <Card style={{ paddingVertical: 4 }}>
         {row('calendar-outline', colors.lav, 'Academic year', <SmallButton title={year} onPress={() => setYear(year === '2026–27' ? '2025–26' : '2026–27')} />, undefined, true)}

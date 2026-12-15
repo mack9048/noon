@@ -9,6 +9,9 @@ import { nameProblem, phoneProblem } from '@/lib/validate';
 import { homeFor, useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 import { colors } from '@/theme/tokens';
+import { say } from '@/lib/dialog';
+import type { User } from '@/lib/types';
+import { choiceReady, emptyChoice, InstitutionChoice, InstitutionPicker, joinInstitution } from '@/components/InstitutionPicker';
 
 /**
  * Guest onboarding in one step: name / age / parent phone → straight to the guest dashboard.
@@ -19,7 +22,10 @@ import { colors } from '@/theme/tokens';
 /** Home for the role, or the shop page a website visitor wanted before logging in. */
 const afterLogin = (role: Parameters<typeof homeFor>[0]) => { const next = takeNextPath(); return next && role !== 'super' ? `${homeFor(role)}${next}` : homeFor(role); };
 export function JoinScreen() {
-  const { startGuest } = useAuth();
+  const { startGuest, refresh } = useAuth();
+  // Optional: the institution's code (or pick it from the list). Leave empty to learn on your own.
+  const [inst, setInst] = useState<InstitutionChoice>(emptyChoice);
+  const [made, setMade] = useState<User | null>(null);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [phone, setPhone] = useState('');
@@ -31,14 +37,26 @@ export function JoinScreen() {
 
   const finish = async () => {
     const bad = nameProblem(name, 'student name') || (!age.trim() || Number(age) < 3 || Number(age) > 99 ? 'Enter the age (3 to 99).' : null) || phoneProblem(phone, false);
-    if (bad) return setErr(bad);
+    if (bad && !made) return setErr(bad);
+    if (inst.text.trim() && !choiceReady(inst)) return setErr('Type the full institution code, or pick your institution from the list.');
     setBusy(true); setErr(null);
     try {
-      const u = await startGuest({
+      // The account is made once; if the institution code was wrong, only that step is tried again.
+      const u = made ?? await startGuest({
         name: name.trim(), age: Number(age), parent_phone: phone || undefined,
         otp: needOtp ? otp : undefined,
         board_id: null, class_id: null, course_ids: [],
       });
+      setMade(u);
+      if (u.role === 'guest' && choiceReady(inst)) {
+        const r = await joinInstitution(inst);
+        if (r.requested) {
+          say(`Request sent to ${r.requested}. You can learn as a guest until the office approves it.`);
+        } else {
+          await refresh();
+          return router.replace(afterLogin(r.user!.role) as any);
+        }
+      }
       // A verified number may belong to an institution account: open that app.
       router.replace(afterLogin(u.role) as any);
     } catch (e: any) {
@@ -65,8 +83,13 @@ export function JoinScreen() {
             <Field label="SMS code" value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="6 digits" />
           ) : null}
         </Card>
+        <Card style={{ gap: 8 }}>
+          <T style={{ fontWeight: '600' }}>Institution (optional)</T>
+          <T v="small">Studying at a madrasa or institution? Type its code from the office, or find it by name. Leave empty to learn on your own — you can join later from Settings.</T>
+          <InstitutionPicker value={inst} onChange={(c) => { setInst(c); setErr(null); }} />
+        </Card>
         {err ? <T style={{ color: colors.red, textAlign: 'center' }}>{err}</T> : null}
-        <Button title="Let's learn" icon="arrow-forward" kind="yellow" loading={busy} disabled={needOtp && otp.length !== 6} onPress={finish} />
+        <Button title={made ? 'Try again' : "Let's learn"} icon="arrow-forward" kind="yellow" loading={busy} disabled={needOtp && otp.length !== 6} onPress={finish} />
       </View>
     </Screen>
   );

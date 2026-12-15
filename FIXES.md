@@ -114,3 +114,8 @@ Not yet done / unverified: see final report.
 - `public/index.html`: the page itself is fixed (`body { position: fixed; inset: 0 }`, `overscroll-behavior: none`), so only each screen's own list scrolls and the bottom menu stays put.
 - Viewport `maximum-scale=1` and 16px text boxes on touch screens: iPhones zoomed into 15px text boxes and stayed zoomed, which made the page slide about.
 - Checked ~95 phone screens (super, admin, teacher, student) at 360 and 390 px: nothing sticks out past the screen edge.
+
+## Log in first; sign up with an institution code; change institution in Settings
+- The app opens straight on Log in (old /welcome and /signup links go to Log in / the sign-up form). Log in has Sign up and Continue as guest.
+- Sign-up form: optional "Institution code or name". The right code makes the new account a student there at once; picking from the list sends a join request the office approves. A wrong code keeps the new account and only retries the code.
+- Student Settings → Institution → Change: new code moves the student at once (they leave the old institution's batches; courses and progress stay); picking from the list sends a request the new office approves. Staff and parents cannot use it.

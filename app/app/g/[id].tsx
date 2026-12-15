@@ -15,7 +15,7 @@ export default function SharedGame() {
         if (user) return router.replace(`${homeFor(user.role)}/games/play/${id}` as any);
         await startGuest({ name: 'Guest' });
         router.replace(`/guest/games/play/${id}` as any);
-      } catch { router.replace('/welcome' as any); }
+      } catch { router.replace('/login' as any); }
     })();
   }, [id, user, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><T>Opening the game…</T></View>;

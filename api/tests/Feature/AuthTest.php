@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Batch;
 use App\Models\User;
 use Tests\TestCase;
 
@@ -113,6 +114,33 @@ class AuthTest extends TestCase
         $this->assertSame('student', $guest->fresh()->role);
         $this->assertSame($t->id, $guest->fresh()->tenant_id);
         $this->postJson("/api/admin/leads/{$req['id']}/approve-join")->assertUnprocessable();
+    }
+
+    public function test_a_student_changes_institution_with_the_new_code_or_a_request(): void
+    {
+        $a = $this->madrasa('AAAA11');
+        $b = $this->madrasa('BBBB22');
+        $c = $this->madrasa('CCCC33');
+        $student = $this->member($a, 'student', ['email' => 's@noon.test']);
+        $batch = Batch::create(['tenant_id' => $a->id, 'name' => 'A1', 'board' => 'AP', 'class_label' => '5', 'days' => [], 'start_time' => '5 PM', 'seats' => 10]);
+        $batch->students()->attach($student->id);
+        $this->as($student);
+
+        $this->postJson('/api/auth/join-tenant', ['code' => 'aaaa11'])->assertUnprocessable(); // already there
+        $this->postJson('/api/auth/join-tenant', ['code' => 'bbbb22'])->assertOk()->assertJsonPath('tenant_id', $b->id)->assertJsonPath('role', 'student');
+        $this->assertCount(0, $student->fresh()->batches);
+
+        // Picking from the list: the new office approves the move.
+        $this->postJson('/api/auth/join-tenant', ['tenant_id' => $c->id])->assertStatus(202);
+        $this->assertSame($b->id, $student->fresh()->tenant_id);
+        $this->as($this->member($c, 'admin', ['email' => 'c@noon.test']));
+        $req = collect($this->getJson('/api/admin/leads')->json())->firstWhere('join_request', true);
+        $this->postJson("/api/admin/leads/{$req['id']}/approve-join")->assertOk();
+        $this->assertSame($c->id, $student->fresh()->tenant_id);
+
+        // Staff cannot use it.
+        $this->as($this->member($a, 'teacher', ['email' => 't@noon.test']));
+        $this->postJson('/api/auth/join-tenant', ['code' => 'bbbb22'])->assertUnprocessable();
     }
 
     public function test_blocked_user_and_inactive_madrasa_lose_access_at_once(): void

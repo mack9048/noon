@@ -148,7 +148,13 @@ function Divider({ text }: { text: string }) {
 }
 
 export function LoginScreen() {
-  const { login } = useAuth();
+  const { login, startGuest } = useAuth();
+  const [guestBusy, setGuestBusy] = useState(false);
+  // Look around without an account: a guest session straight away.
+  const explore = async () => {
+    setGuestBusy(true);
+    try { await startGuest({ name: 'Guest' }); router.replace('/guest' as any); } catch { router.push('/join'); } finally { setGuestBusy(false); }
+  };
   const { done } = useLocalSearchParams<{ done?: string }>();
   const [mode, setMode] = useState<'password' | 'whatsapp'>('password');
   const [id, setId] = useState('');
@@ -201,7 +207,11 @@ export function LoginScreen() {
       <Button title="Log in" icon="log-in-outline" onPress={() => submit()} loading={busy} disabled={!id || !pw} />
       </>}
       <Divider text="New to Noon Learn?" />
-      <Button title="Sign up" kind="ghost" icon="person-add-outline" onPress={() => router.push('/signup' as any)} />
+      <Row gap={10}>
+        <Button title="Sign up" kind="ghost" icon="person-add-outline" style={{ flex: 1 }} onPress={() => router.push('/join')} />
+        <Button title="Continue as guest" kind="yellow" icon="arrow-forward" style={{ flex: 1 }} loading={guestBusy} onPress={explore} />
+      </Row>
+      <InstallAppButton />
       {DEMO_LOGINS ? <DemoLogins busy={busy} onPick={(l) => submitAs(l, DEMO_PASSWORD)} /> : null}
     </AuthLayout>
   );

@@ -96,13 +96,15 @@ class LeadController extends Controller
         return ['lead' => $lead->load('campaign')->toApp(), 'application' => $a->toApp()];
     }
 
-    /** Approve a join request from the app: the guest account becomes a student here. */
+    /** Approve a join request from the app: the account becomes a student here. */
     public function approveJoin(Request $request, int $id)
     {
         $lead = Lead::findOrFail($id);
         $user = $lead->user_id ? User::find($lead->user_id) : null;
-        abort_unless($user && $user->role === 'guest' && ! $user->tenant_id, 422, 'This request was already handled.');
-        $user->forceFill(['tenant_id' => $lead->tenant_id, 'role' => 'student'])->save();
+        // A guest, or a student of another institution who asked to move here.
+        $ok = $user && (($user->role === 'guest' && ! $user->tenant_id) || ($user->role === 'student' && $user->tenant_id !== $lead->tenant_id));
+        abort_unless($ok, 422, 'This request was already handled.');
+        AuthController::moveToTenant($user, $lead->tenant_id);
         $lead->forceFill(['status' => 'admitted']);
         $lead->addNote('Join request approved: '.$user->name.' is now a student', $request->user()->name);
         $lead->save();

@@ -40,8 +40,10 @@ class Lead extends Model
             'campaign' => $this->campaign ? ['id' => $this->campaign->id, 'title' => $this->campaign->title] : null,
             'admission' => $this->admission_id ? Admission::withoutGlobalScopes()->find($this->admission_id)?->ref : null,
             'when' => $this->created_at?->diffForHumans() ?? '',
-            // A join request from the app: the guest account waiting for the office to approve it.
-            'join_request' => $this->user_id && User::whereKey($this->user_id)->where('role', 'guest')->whereNull('tenant_id')->exists(),
+            // A join request from the app: a guest, or a student of another institution, waiting for the office to approve it.
+            'join_request' => $this->user_id && $this->status !== 'admitted' && User::whereKey($this->user_id)->where(fn ($q) => $q
+                ->where(fn ($g) => $g->where('role', 'guest')->whereNull('tenant_id'))
+                ->orWhere(fn ($st) => $st->where('role', 'student')->where('tenant_id', '!=', $this->tenant_id)))->exists(),
         ];
     }
 }

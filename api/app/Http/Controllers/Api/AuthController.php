@@ -271,7 +271,6 @@ class AuthController extends Controller
         return $this->signIn(collect([$user->load('tenant')]), 'parent_phone', 'Could not sign in.', $data['device_name'] ?? 'app');
     }
 
-    /** Guest enters an institution code → becomes a student of that institution. */
     /** Public: institutions to pick from when joining (names only; codes stay private). */
     public function institutions(Request $request)
     {
@@ -284,20 +283,22 @@ class AuthController extends Controller
     }
 
     /**
-     * A guest joins an institution. With the right code they join straight away.
-     * Picking an institution from the list (no code) sends a join request the office approves.
+     * A guest joins an institution, or a student moves to another one (Settings → Change institution).
+     * With the right code they join straight away. Picking an institution from the list (no code)
+     * sends a join request the office approves.
      */
     public function joinTenant(Request $request)
     {
         $data = $request->validate(['code' => ['required_without:tenant_id', 'nullable', 'string', 'max:120'], 'tenant_id' => ['nullable', 'integer']]);
         $user = $request->user();
-        abort_unless($user->hasRole('guest'), 422, 'Only guest accounts can join an institution.');
+        abort_unless(in_array($user->role, ['guest', 'student'], true), 422, 'Only learner accounts can join or change an institution.');
 
         if (! empty($data['code'])) {
             $typed = trim($data['code']);
             $tenant = Tenant::where('code', strtoupper($typed))->where('active', true)->first();
             if ($tenant) {
-                $user->update(['tenant_id' => $tenant->id, 'role' => 'student']);
+                abort_if($tenant->id === $user->tenant_id, 422, 'You are already in this institution.');
+                self::moveToTenant($user, $tenant->id);
 
                 return $user->fresh()->load('tenant')->toApp();
             }
@@ -311,6 +312,7 @@ class AuthController extends Controller
 
         $tenant = Tenant::where('active', true)->find($data['tenant_id']);
         abort_unless($tenant, 422, 'This institution is not available.');
+        abort_if($tenant->id === $user->tenant_id, 422, 'You are already in this institution.');
         $lead = Lead::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('user_id', $user->id)
             ->whereNotIn('status', ['admitted', 'lost'])->first();
         if (! $lead) {
@@ -324,6 +326,15 @@ class AuthController extends Controller
         }
 
         return response()->json(['requested' => true, 'institution' => $tenant->name], 202);
+    }
+
+    /** Make a learner a student of another institution: they leave the old institution's batches; courses and progress stay. */
+    public static function moveToTenant(User $user, int $tenantId): void
+    {
+        if ($user->tenant_id && $user->tenant_id !== $tenantId) {
+            $user->batches()->detach();
+        }
+        $user->forceFill(['tenant_id' => $tenantId, 'role' => 'student'])->save();
     }
 
     public function me(Request $request)

@@ -3,7 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { T } from './ui';
+import { Button, T } from './ui';
+import { confirmBox, say } from '@/lib/dialog';
+import { ApiError } from '@/lib/api';
+import { homeFor, useAuth } from '@/lib/auth';
+import { router } from 'expo-router';
 import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { colors, fonts } from '@/theme/tokens';
@@ -102,4 +106,56 @@ function Logo({ i }: { i: Institution }) {
   return i.logo_url
     ? <Image source={{ uri: i.logo_url }} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.bg }} resizeMode="contain" />
     : <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.sky[0], alignItems: 'center', justifyContent: 'center' }}><Ionicons name="school-outline" size={18} color={colors.sky[1]} /></View>;
+}
+
+/** Settings: the learner's institution, and changing it (new code: at once; picked from the list: the new office approves). */
+export function ChangeInstitution() {
+  const { user, refresh } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [inst, setInst] = useState<InstitutionChoice>(emptyChoice);
+  const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const current = (user as any)?.tenant_name as string | undefined;
+  const go = async () => {
+    if (current && !inst.picked && !(await confirmBox(`Move from ${current} to the institution with this code? You leave your batches at ${current}. Your courses and progress stay with you.`, { yes: 'Change institution' }))) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await joinInstitution(inst);
+      if (r.requested) { setSent(r.requested); return; }
+      await refresh();
+      say(`You are now in ${(r.user as any)?.tenant_name ?? 'your new institution'}.`);
+      setOpen(false); setInst(emptyChoice);
+      router.replace(homeFor(r.user!.role) as any);
+    } catch (e: any) {
+      setErr(e instanceof ApiError ? e.friendly : e?.message ?? 'Could not change the institution. Please try again.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: 10, paddingVertical: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.sky[0], alignItems: 'center', justifyContent: 'center' }}><Ionicons name="school-outline" size={18} color={colors.sky[1]} /></View>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontFamily: fonts.medium }}>{current ?? 'No institution yet'}</T>
+          <T v="small">My institution</T>
+        </View>
+        {!open && !sent ? (
+          <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: '#F1EEFD', justifyContent: 'center' }}>
+            <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: colors.violet }}>{current ? 'Change' : 'Join'}</T>
+          </Pressable>
+        ) : null}
+      </View>
+      {sent ? <RequestSent name={sent} /> : open ? (
+        <View style={{ gap: 10 }}>
+          <InstitutionPicker value={inst} onChange={(c) => { setInst(c); setErr(null); }} />
+          {err ? <T style={{ color: colors.red }}>{err}</T> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button title={inst.picked ? 'Send request' : 'Change institution'} icon="arrow-forward" style={{ flex: 1 }} onPress={go} loading={busy} disabled={!choiceReady(inst)} />
+            <Button title="Cancel" kind="ghost" onPress={() => { setOpen(false); setInst(emptyChoice); setErr(null); }} />
+          </View>
+          <T v="small">Type the code from your new institution's office to move at once, or pick it from the list to send a request.</T>
+        </View>
+      ) : null}
+    </View>
+  );
 }

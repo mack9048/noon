@@ -8,7 +8,7 @@ import { Loading } from './ui';
 export function RoleGate({ roles, children }: { roles: Role[]; children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
-  if (!user) return <Redirect href="/welcome" />;
+  if (!user) return <Redirect href="/login" />;
   if (!roles.includes(user.role)) return <Redirect href={homeFor(user.role) as any} />;
   return <>{children}</>;
 }
