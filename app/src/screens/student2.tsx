@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Grid, IconButton, IconTile, Row, Screen, T } from '@/components/ui';
+import { confirmBox } from '@/lib/dialog';
 import { Tabs, demoNote } from '@/components/kit';
 import { WorkbookResults } from './workbooks';
 import { LiveBar, ResourceTiles, SubjectTiles, pale } from './subjects';
@@ -397,7 +398,7 @@ function BarCard({ g, icon, title, sub, onPress }: { g: readonly string[]; icon:
 /* ---------- Profile hub (tab) ---------- */
 export function ProfileHubScreen() {
   const base = useBase();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const leave = useApi<LeaveSummary>('/leave-requests');
   const fullName = user?.name ?? 'Student';
   const attPct = useMyAttendancePercent();
@@ -408,12 +409,21 @@ export function ProfileHubScreen() {
   return (
     <Screen bar={false}>
       <HeroHeader g={['#0B5166', '#5B43E0']} logo initials={fullName[0]} name={fullName} sub={profileLine(user)} pill={`★ ${PERFORMANCE.stats.stars} stars · Level 6`}
-        right={user?.role === 'parent' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Switch child" onPress={() => demoNote('Demo: parents with more than one child switch between them here.')}
-            style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <T style={{ color: '#FFF', fontFamily: fonts.medium, fontSize: 13 }}>Switch</T><Ionicons name="chevron-down" size={14} color="#FFF" />
-          </Pressable>
-        ) : undefined}
+        right={(
+          <Row gap={8}>
+            {user?.role === 'parent' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Switch child" onPress={() => demoNote('Demo: parents with more than one child switch between them here.')}
+                style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <T style={{ color: '#FFF', fontFamily: fonts.medium, fontSize: 13 }}>Switch</T><Ionicons name="chevron-down" size={14} color="#FFF" />
+              </Pressable>
+            ) : null}
+            <Pressable accessibilityRole="button" accessibilityLabel="Log out"
+              onPress={async () => { if (await confirmBox('Log out of Noon Learn on this device?', { yes: 'Log out', danger: true })) { await logout(); router.replace('/login' as any); } }}
+              style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="log-out-outline" size={16} color="#FFF" /><T style={{ color: '#FFF', fontFamily: fonts.medium, fontSize: 13 }}>Log out</T>
+            </Pressable>
+          </Row>
+        )}
         stats={[[attPct, 'Attendance'], [PERFORMANCE.stats.avg, 'Avg score'], [`₹${due.toLocaleString('en-IN')}`, 'Fees due']]} />
       <OverlapCard>
         <TileRows cols={3} gap={10}>
