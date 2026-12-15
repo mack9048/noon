@@ -88,3 +88,8 @@ Not yet done / unverified: see final report.
 ## PDFs did not open anywhere (2026-12-14)
 - Cause: the in-app PDF viewer loaded PDF.js from /pdfjs, but those files never reach the live Vercel site (404), so no PDF could be shown or downloaded.
 - Fix: PdfViewer loads the same PDF.js 3.11.174 from cdnjs first (as the live room already does), with /pdfjs as fallback. The server side was fine (PDFs served as application/pdf).
+
+## Course folders: full CRUD (2026-12-15)
+- Content → Courses: "New folder" (name + pick courses), inside a folder: "Add courses", "Rename", "Delete folder" (courses are kept, they move back to the main list). Single-course "Add to folder / Move" sheet unchanged.
+- API (super): POST/PUT/DELETE /super/course-folders. Server update 44.
+- Fixed: leaving a folder set the URL param to "undefined" (now cleared with '').

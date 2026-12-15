@@ -324,6 +324,43 @@ class CourseController extends Controller
         return ['id' => $course->id, 'folder' => $course->folder];
     }
 
+    private static function folderName(?string $v): string
+    {
+        return trim(preg_replace('/\s+/', ' ', (string) $v));
+    }
+
+    /** Make a folder (or add to one): put the chosen courses in it. Folders live on the courses, so a folder needs at least one course. */
+    public function superFolderStore(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'course_ids' => ['required', 'array', 'min:1', 'max:500'], 'course_ids.*' => ['integer']]);
+        $name = self::folderName($data['name']);
+        abort_if($name === '', 422, 'Give the folder a name.');
+        $n = Course::withTrashed()->whereIn('id', $data['course_ids'])->update(['folder' => $name]);
+
+        return ['folder' => $name, 'courses' => $n];
+    }
+
+    /** Rename a folder (renaming to an existing folder merges the two). */
+    public function superFolderRename(Request $request)
+    {
+        $data = $request->validate(['from' => ['required', 'string', 'max:60'], 'to' => ['required', 'string', 'max:60']]);
+        $to = self::folderName($data['to']);
+        abort_if($to === '', 422, 'Give the folder a name.');
+        $n = Course::withTrashed()->where('folder', $data['from'])->update(['folder' => $to]);
+        abort_if($n === 0, 404, 'That folder no longer exists.');
+
+        return ['folder' => $to, 'courses' => $n];
+    }
+
+    /** Delete a folder: its courses stay, they just come out of the folder. */
+    public function superFolderDestroy(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60']]);
+        $n = Course::withTrashed()->where('folder', $data['name'])->update(['folder' => null]);
+
+        return ['courses' => $n];
+    }
+
     /** Move a deleted course back out of the bin (it comes back as a draft). */
     public function superRestore(int $id)
     {

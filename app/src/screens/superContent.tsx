@@ -1,13 +1,14 @@
 // Super admin "Content": Courses, Games and Resources (audio books and study tools) as grids,
 // each filtered by status. Deleted items wait in a bin where they can be restored or deleted for good.
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { Input } from '@/components/kit2';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Empty, Grid, Loading, Row, Screen, T } from '@/components/ui';
 import { Chips, demoNote, Tabs } from '@/components/kit';
 import { api, ApiError } from '@/lib/api';
+import { confirmBox, say } from '@/lib/dialog';
 import { useApi } from '@/lib/useApi';
 import type { Course, StudyTool, ToolType } from '@/lib/types';
 import type { HtmlGame } from '@/lib/games';
@@ -100,7 +101,7 @@ function CoursesGrid() {
   const bin = useApi<SuperCourse[]>('/super/courses?deleted=1');
   const sp = useLocalSearchParams<{ status?: string; folder?: string }>();
   const f: CourseFilter = (['published', 'pending', 'draft', 'rejected', 'deleted'] as const).find((x) => x === sp.status) ?? 'published';
-  const setF = (x: CourseFilter) => router.setParams({ status: x, folder: undefined } as any);
+  const setF = (x: CourseFilter) => router.setParams({ status: x, folder: '' } as any);
   const all = live.data ?? [];
   const groups: Record<CourseFilter, SuperCourse[]> = {
     published: all.filter((c) => c.status === 'published'),
@@ -116,6 +117,17 @@ function CoursesGrid() {
   const rows = folder ? inStatus.filter((c) => c.folder === folder) : inStatus.filter((c) => !c.folder);
   const allFolders = [...new Set([...all, ...(bin.data ?? [])].map((c) => c.folder).filter(Boolean) as string[])].sort();
   const [moving, setMoving] = useState<SuperCourse | null>(null);
+  const [editing, setEditing] = useState<FolderEdit | null>(null);
+  const dropFolder = async (name: string) => {
+    if (!(await confirmBox(`Delete the folder “${name}”? Its courses are not deleted — they move back to the main list.`, { yes: 'Delete folder', danger: true }))) return;
+    try { await api.del(`/super/course-folders?name=${encodeURIComponent(name)}`); say('Folder deleted. Its courses are back in the main list.'); router.setParams({ folder: '' } as any); reload(); } catch (e) { err(e); }
+  };
+  const smallBtn = (label: string, icon: any, onPress: () => void, danger = false) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={{ height: 36, borderRadius: 18, paddingHorizontal: 12, backgroundColor: danger ? '#FDECEC' : '#F1EEFD', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Ionicons name={icon} size={15} color={danger ? colors.red : colors.violet} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: danger ? colors.red : colors.violet }}>{label}</T>
+    </Pressable>
+  );
   const reload = () => { live.reload(); bin.reload(); };
   const pill = (c: SuperCourse) => c.status === 'published' ? <StatusPill text="Published" tone="green" /> : c.status === 'pending' ? <StatusPill text="Waiting for approval" tone="violet" />
     : c.status === 'changes' ? <StatusPill text="Changes asked" tone="amber" /> : c.status === 'rejected' ? <StatusPill text="Rejected" tone="red" /> : <StatusPill text="Draft" tone="amber" />;
@@ -127,14 +139,25 @@ function CoursesGrid() {
       ]} />
       {f === 'pending' && rows.length ? <Button title="Open approvals" icon="checkmark-done" kind="ghost" style={{ alignSelf: 'flex-start', height: 40, marginBottom: 8 }} onPress={() => router.push('/super/approvals' as any)} /> : null}
       <FolderSheet course={moving} folders={allFolders} onClose={(changed) => { setMoving(null); if (changed) reload(); }} />
+      <FolderEditor edit={editing} courses={all} folders={allFolders} onClose={(to) => { setEditing(null); if (to !== undefined) { reload(); if (to) router.setParams({ folder: to } as any); } }} />
+      {!folder && f !== 'deleted' ? (
+        <View style={{ flexDirection: 'row', marginBottom: 10 }}>{smallBtn('New folder', 'folder-open-outline', () => setEditing({ mode: 'new' }))}</View>
+      ) : null}
       {folder ? (
-        <Row gap={10} style={{ marginBottom: 10 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="All courses" onPress={() => router.setParams({ folder: undefined } as any)}
+        <View style={{ gap: 8, marginBottom: 10 }}>
+        <Row gap={10}>
+          <Pressable accessibilityRole="button" accessibilityLabel="All courses" onPress={() => router.setParams({ folder: '' } as any)}
             style={{ height: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="arrow-back" size={16} color={colors.ink} /><T style={{ fontFamily: fonts.semibold }}>All courses</T>
           </Pressable>
           <Ionicons name="folder-open" size={20} color={colors.violet} /><T v="h3" numberOfLines={1} style={{ flex: 1 }}>{folder}</T>
         </Row>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {smallBtn('Add courses', 'add-circle-outline', () => setEditing({ mode: 'add', name: folder }))}
+          {smallBtn('Rename', 'create-outline', () => setEditing({ mode: 'rename', name: folder }))}
+          {smallBtn('Delete folder', 'trash-outline', () => dropFolder(folder), true)}
+        </View>
+        </View>
       ) : null}
       {(live.loading && !live.data) || (f === 'deleted' && bin.loading && !bin.data) ? <Loading /> : !rows.length && (folder || !folders.length) ? <Empty text={f === 'deleted' ? 'The bin is empty.' : 'No courses here.'} /> : (
         <Grid cols={GRID} gap={10}>
@@ -198,6 +221,68 @@ function FolderSheet({ course, folders, onClose }: { course: SuperCourse | null;
           <Input label="New folder" value={name} onChangeText={setName} placeholder="e.g. Madrasa courses" maxLength={60} />
           <Button title="Put in new folder" icon="folder-open-outline" loading={busy} disabled={!name.trim()} onPress={() => save(name.trim())} />
           {course.folder ? <Button title="Take out of folder" kind="ghost" onPress={() => save(null)} /> : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+type FolderEdit = { mode: 'new' } | { mode: 'add' | 'rename'; name: string };
+
+/** Make a folder, add courses to one, or rename one. Resolves with the folder name to open (null = stay), undefined = nothing changed. */
+function FolderEditor({ edit, courses, folders, onClose }: { edit: FolderEdit | null; courses: SuperCourse[]; folders: string[]; onClose: (to?: string | null) => void }) {
+  const [name, setName] = useState('');
+  const [picked, setPicked] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState<FolderEdit | null>(null);
+  if (edit !== key) { setKey(edit); setName(edit && edit.mode === 'rename' ? edit.name : ''); setPicked([]); }
+  if (!edit) return null;
+  const current = edit.mode === 'new' ? null : edit.name;
+  const choices = courses.filter((c) => current === null || c.folder !== current).sort((a, b) => a.title.localeCompare(b.title));
+  const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const target = edit.mode === 'add' ? edit.name : name.trim();
+  const exists = edit.mode !== 'add' && target && folders.includes(target) && target !== current;
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (edit.mode === 'rename') await api.put('/super/course-folders', { from: edit.name, to: target });
+      else await api.post('/super/course-folders', { name: target, course_ids: picked });
+      say(edit.mode === 'rename' ? 'Folder renamed.' : `${picked.length} course${picked.length === 1 ? '' : 's'} put in “${target}”.`);
+      onClose(edit.mode === 'add' ? null : target);
+    } catch (e) { err(e); } finally { setBusy(false); }
+  };
+  const title = edit.mode === 'new' ? 'New folder' : edit.mode === 'add' ? `Add courses to “${edit.name}”` : 'Rename folder';
+  const ok = !!target && (edit.mode === 'rename' ? target !== edit.name : picked.length > 0);
+  return (
+    <Modal transparent animationType="fade" onRequestClose={() => onClose()}>
+      <Pressable accessibilityLabel="Close" onPress={() => onClose()} style={{ flex: 1, backgroundColor: 'rgba(11,42,53,0.42)', justifyContent: 'center', padding: 20 }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#FFF', borderRadius: 26, padding: 18, gap: 12, width: '100%', maxWidth: 460, maxHeight: '90%', alignSelf: 'center' }}>
+          <Row><T v="h3" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => onClose()} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={colors.ink} /></Pressable>
+          </Row>
+          {edit.mode !== 'add' ? <Input label="Folder name" value={name} onChangeText={setName} placeholder="e.g. Madrasa courses" maxLength={60} /> : null}
+          {exists ? <T v="small" style={{ color: colors.violet }}>A folder with this name already exists — the courses will be joined into it.</T> : null}
+          {edit.mode !== 'rename' ? (
+            <>
+              <T v="small">Choose the courses to put in this folder{picked.length ? ` · ${picked.length} chosen` : ''}</T>
+              <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 6 }}>
+                {choices.length ? choices.map((c) => {
+                  const on = picked.includes(c.id);
+                  return (
+                    <Pressable key={c.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(c.id)}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: on ? '#F1EEFD' : colors.bg }}>
+                      <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.violet : colors.muted} />
+                      <View style={{ flex: 1 }}>
+                        <T numberOfLines={1} style={{ fontFamily: fonts.semibold }}>{c.title}</T>
+                        <T v="small" numberOfLines={1}>{[c.folder ? `in ${c.folder}` : null, c.institution ? `by ${c.institution}` : null, c.status].filter(Boolean).join(' · ')}</T>
+                      </View>
+                    </Pressable>
+                  );
+                }) : <T v="small">All courses are already in this folder.</T>}
+              </ScrollView>
+            </>
+          ) : null}
+          <Button title={edit.mode === 'rename' ? 'Save name' : edit.mode === 'add' ? 'Add to folder' : 'Make folder'} icon="checkmark" loading={busy} disabled={!ok} onPress={save} />
         </Pressable>
       </Pressable>
     </Modal>
