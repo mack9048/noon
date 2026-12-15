@@ -49,13 +49,12 @@ class MadrasaInstitutionTest extends TestCase
         $this->getJson("/api/classes/{$cls['id']}/subjects")->assertJsonPath('0.thumbnail_url', $sub['thumbnail_url']);
         $this->assertCount(2, Storage::disk('public')->allFiles());
 
-        // Madrasa Support course needs board / syllabus / class; other categories drop them.
+        // Madrasa Support is retired: a board / class is optional, but when given it must match.
         $base = ['title' => 'Class 5 Fiqh', 'category' => 'Madrasa Support', 'status' => 'published'];
-        $this->as($boss)->postJson('/api/super/courses', $base)->assertUnprocessable();
+        $this->as($boss)->postJson('/api/super/courses', $base)->assertOk()->assertJsonPath('class_id', null);
         $this->as($boss)->postJson('/api/super/courses', $base + ['board_id' => $ek->id, 'syllabus' => 'general', 'class_id' => $cls['id']])->assertUnprocessable();
         $c = $this->as($boss)->postJson('/api/super/courses', $base + ['board_id' => $ap->id, 'syllabus' => 'general', 'class_id' => $cls['id']])->assertOk()
             ->assertJsonPath('madrasa_label', 'SKSVB (AP) · General Madrasa Syllabus · Class 5')->json();
-        $this->as($boss)->postJson('/api/super/courses', ['title' => 'Arabic', 'category' => 'General', 'board_id' => $ap->id, 'syllabus' => 'general', 'class_id' => $cls['id']])->assertOk()->assertJsonPath('class_id', null);
         // Course thumbnail and course subject thumbnail.
         $this->as($boss)->post("/api/super/courses/{$c['id']}/thumbnail", ['thumbnail' => UploadedFile::fake()->image('t.jpg', 640, 360)], ['Accept' => 'application/json'])->assertOk()->assertJsonStructure(['thumbnail_url']);
         $cs = $this->as($boss)->postJson("/api/super/courses/{$c['id']}/subjects", ['title' => 'Wudu'])->json();

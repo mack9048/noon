@@ -20,7 +20,7 @@ import { profileLine, profileRows, splitName } from '@/lib/profile';
 import { setLearnSpace, useLearnSpaces } from '@/lib/learnSpace';
 import { CLASSROOM_INFO, PERFORMANCE } from '@/lib/demo';
 import { kindLabel } from '@/lib/courseBuilder';
-import { CourseCard, joinLiveCourse, MadrasaSupportCard } from './learn';
+import { CourseCard, joinLiveCourse } from './learn';
 import { useMyAttendancePercent } from './attendance';
 import { MeetingBanner } from '@/components/MeetingBanner';
 import type { Course, CourseDetail, CourseLessonRow, LeaveSummary, LearnDetail, LearnSpace } from '@/lib/types';
@@ -266,7 +266,7 @@ export function ClassroomScreen() {
   );
 }
 
-/** A student without a course: Madrasa Support and every course, to pick one and start. */
+/** A student without a course: every course, to pick one and start. */
 function ChooseCourse() {
   const list = useApi<Course[]>('/courses');
   const courses = (list.data ?? []).filter((c) => !c.enrolled);
@@ -280,7 +280,6 @@ function ChooseCourse() {
       </LinearGradient>
       {list.loading && !list.data ? <T v="small">Loading courses…</T> : (
         <Grid cols={{ phone: 1, tablet: 2, desktop: 3 }} gap={12}>
-          <MadrasaSupportCard />
           {courses.map((c) => <CourseCard key={c.id} c={c} />)}
         </Grid>
       )}
@@ -360,7 +359,6 @@ export function ExploreScreen() {
         {(customTypes.data ?? []).map((c) => <IconTile key={c.type} gradient={['#7D9BFF', '#4255E0']} icon="apps-outline" label={c.label} onPress={go(`/tools/${c.type}`)} />)}
         <IconTile gradient={['#FFB547', '#E07B0E']} icon="storefront-outline" label="Shop" onPress={go('/shop')} />
       </TileRows>
-      <BarCard g={['#FF9A3D', '#F06A24']} icon="library-outline" title="Virtual Library" sub="E-books, textbooks & reference" onPress={go('/support')} />
     </Screen>
   );
 }

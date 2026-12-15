@@ -91,47 +91,19 @@ export function CoursePicker({ value, onChange }: { value: number[]; onChange: (
   );
 }
 
-/** Student record: Madrasa Support placement and courses, with add / remove. */
+/** Student record: courses, with add / remove. (Madrasa Support is retired; madrasa classes are courses.) */
 export function EnrollmentsPanel({ studentId }: { studentId: number | string }) {
   const { data, setData } = useApi<Enrollments>(`/admin/students/${studentId}/enrollments`);
-  const [editing, setEditing] = useState(false);
-  const [pick, setPick] = useState<Placement>({ board: null, syllabus: 'general', cls: null });
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!data) return <Panel title="ENROLMENTS"><T v="small">Loading…</T></Panel>;
   const run = async (fn: () => Promise<Enrollments>) => { setBusy(true); try { setData(await fn()); } catch (e) { fail(e); } finally { setBusy(false); } };
-  const savePlacement = () => {
-    if (!pick.board || !pick.cls) return say('Choose the board, syllabus and class.');
-    run(() => api.put<Enrollments>(`/admin/students/${studentId}/madrasa`, { board_id: pick.board!.id, syllabus: pick.syllabus, class_id: pick.cls!.id })).then(() => setEditing(false));
-  };
-  const leave = async () => {
-    if (!(await confirmBox('Remove this student from Madrasa Support? Their courses stay.'))) return;
-    run(() => api.put<Enrollments>(`/admin/students/${studentId}/madrasa`, { remove: true }));
-  };
   const removeCourse = async (id: number, title: string) => {
     if (!(await confirmBox(`Remove ${title} from this student? Their progress in it is kept if you add it again later.`))) return;
     run(() => api.del<Enrollments>(`/admin/students/${studentId}/courses/${id}`));
   };
-  const m = data.madrasa;
   return (
     <>
-      <Panel title="MADRASA SUPPORT" right={!editing ? <Pressable onPress={() => setEditing(true)}><T v="small" style={{ color: colors.teal, fontFamily: fonts.semibold }}>{m ? 'Change' : 'Add'}</T></Pressable> : undefined}>
-        {editing ? (
-          <View style={{ gap: 12 }}>
-            <MadrasaPicker value={pick} onChange={setPick} />
-            <Row gap={8}>
-              <Button title="Save" icon="checkmark-circle-outline" loading={busy} onPress={savePlacement} />
-              <Button title="Cancel" kind="ghost" onPress={() => setEditing(false)} />
-            </Row>
-          </View>
-        ) : m ? (
-          <Row gap={10} style={{ alignItems: 'center' }}>
-            <Ionicons name="school-outline" size={22} color={colors.teal} />
-            <View style={{ flex: 1 }}><T style={{ fontFamily: fonts.semibold }}>{m.board} · Class {m.class_label}</T><T v="small">{m.syllabus_label}</T></View>
-            <Pressable onPress={leave} disabled={busy}><T v="small" style={{ color: colors.red }}>Remove</T></Pressable>
-          </Row>
-        ) : <T v="small">Not in Madrasa Support. Add a board, syllabus and class only if this student follows the madrasa textbooks.</T>}
-      </Panel>
       <Panel title="COURSES" right={<T v="small">{data.courses.length}</T>} style={{ marginBottom: 30 }}>
         {data.courses.map((c) => (
           <Row key={c.id} gap={10} style={{ alignItems: 'center' }}>

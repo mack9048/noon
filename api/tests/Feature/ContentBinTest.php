@@ -30,10 +30,14 @@ class ContentBinTest extends TestCase
         $this->as($boss)->postJson("/api/super/courses/{$c['id']}/restore")->assertOk()->assertJsonPath('status', 'draft');
         $this->as($boss)->getJson('/api/super/courses')->assertJsonCount(1);
         // Delete for good removes it and its files; only from the bin.
-        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever")->assertNotFound();
+        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever", ['confirm' => 'DELETE'])->assertNotFound();
         $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}");
         $this->assertCount(1, Storage::disk('public')->allFiles());
-        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever")->assertNoContent();
+        // Only after typing DELETE.
+        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever")->assertUnprocessable();
+        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever", ['confirm' => 'delet'])->assertUnprocessable();
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+        $this->as($boss)->deleteJson("/api/super/courses/{$c['id']}/forever", ['confirm' => 'DELETE'])->assertNoContent();
         $this->assertCount(0, Storage::disk('public')->allFiles());
         $this->as($boss)->getJson('/api/super/courses?deleted=1')->assertJsonCount(0);
 

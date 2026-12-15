@@ -225,7 +225,6 @@ export function SuperDashboard() {
         </Panel>
         <Panel icon="flash-outline" title="Quick links" tint={TINT.peach}>
           <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-            <ActionTile icon="library-outline" title="Madrasa Support" sub="Boards, classes, pictures" tint={['#FFFFFF', '#FFF4E6']} ink="#9A3412" onPress={go('/super/madrasa')} />
             <ActionTile icon="school-outline" title="Courses" sub="Create and edit" tint={['#FFFFFF', '#FFF4E6']} ink="#9A3412" onPress={go('/super/courses')} />
             <ActionTile icon="game-controller-outline" title="Games" sub="Upload HTML games" tint={['#FFFFFF', '#FFF4E6']} ink="#9A3412" onPress={go('/super/games')} />
           </View>

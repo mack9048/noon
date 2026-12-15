@@ -66,7 +66,7 @@ export function HomeScreen() {
       <MeetingBanner />
 
       <View style={{ marginTop: 12 }}>
-<CampusCard g={gradients.courses} tag={`MADRASA SUPPORT · ${mine.data?.length ?? 0} ENROLLED`} title={'Our\nCourses'} icon="school" ink={colors.lav[1]}
+<CampusCard g={gradients.courses} tag={`COURSES · ${mine.data?.length ?? 0} ENROLLED`} title={'Our\nCourses'} icon="school" ink={colors.lav[1]}
           onPress={() => router.push(`${base}/courses` as any)} />
       </View>
 

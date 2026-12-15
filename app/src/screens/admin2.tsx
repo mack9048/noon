@@ -443,7 +443,7 @@ export function CourseEditorScreen({ mode, id }: { mode: 'admin' | 'super'; id?:
   const [boardId, setBoardId] = useState('');
   const [syllabus, setSyllabus] = useState<'general' | 'english'>('general');
   const [classId, setClassId] = useState('');
-  const isMadrasa = cat === 'Madrasa Support';
+  const isMadrasa = false; // Madrasa Support is retired: madrasa classes are ordinary courses in folders.
   const boardList = useApi<Board[]>(isMadrasa ? '/boards' : null);
   const classList = useApi<SchoolClass[]>(isMadrasa && boardId ? `/boards/${boardId}/classes?syllabus=${syllabus}` : null);
   const [trialLessons, setTrialLessons] = useState('2');

@@ -308,8 +308,8 @@ class CourseController extends Controller
         // ?deleted=1: the bin.
         $q = $request->boolean('deleted') ? Course::onlyTrashed()->latest('deleted_at') : Course::latest();
 
-        return $q->with([...self::WITH, 'madrasa'])->get()->map(fn (Course $c) => $c->toApp() + [
-            'institution' => $c->madrasa?->name, 'deleted_at' => $c->deleted_at?->toIso8601String(), 'folder' => $c->folder,
+        return $q->with([...self::WITH, 'madrasa'])->withCount('students')->get()->map(fn (Course $c) => $c->toApp() + [
+            'institution' => $c->madrasa?->name, 'deleted_at' => $c->deleted_at?->toIso8601String(), 'folder' => $c->folder, 'students' => $c->students_count,
         ]);
     }
 
@@ -352,13 +352,59 @@ class CourseController extends Controller
         return ['folder' => $to, 'courses' => $n];
     }
 
-    /** Delete a folder: its courses stay, they just come out of the folder. */
+    /**
+     * Delete a folder: the folder and every course in it go to the bin together (nothing is lost).
+     * Restore the folder from the bin to bring them all back as they were.
+     */
     public function superFolderDestroy(Request $request)
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:60']]);
-        $n = Course::withTrashed()->where('folder', $data['name'])->update(['folder' => null]);
+        $courses = Course::where('folder', $data['name'])->get();
+        abort_if($courses->isEmpty(), 404, 'That folder no longer exists.');
+        $courses->each->delete();
 
-        return ['courses' => $n];
+        return ['courses' => $courses->count(), 'in_bin' => true];
+    }
+
+    /** POST /super/course-folders/restore — bring a deleted folder and its courses back, as they were. */
+    public function superFolderRestore(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60']]);
+        $courses = Course::onlyTrashed()->where('folder', $data['name'])->get();
+        abort_if($courses->isEmpty(), 404, 'That folder is not in the bin.');
+        $courses->each->restore();
+
+        return ['folder' => $data['name'], 'courses' => $courses->count()];
+    }
+
+    /** DELETE /super/course-folders/forever — empty a folder out of the bin for good. Needs confirm=DELETE. */
+    public function superFolderForceDelete(Request $request)
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'confirm' => ['required', 'string']]);
+        self::mustConfirm($data['confirm']);
+        $courses = Course::onlyTrashed()->with('items')->where('folder', $data['name'])->get();
+        abort_if($courses->isEmpty(), 404, 'That folder is not in the bin.');
+        foreach ($courses as $course) {
+            self::wipe($course);
+        }
+
+        return ['courses' => $courses->count()];
+    }
+
+    /** Deleting for good is only allowed when the person typed DELETE. */
+    private static function mustConfirm(?string $typed): void
+    {
+        if (strtoupper(trim((string) $typed)) !== 'DELETE') {
+            throw ValidationException::withMessages(['confirm' => 'Type DELETE to delete for good.']);
+        }
+    }
+
+    private static function wipe(Course $course): void
+    {
+        foreach ($course->items as $item) {
+            CourseBuilderController::deleteFiles($item);
+        }
+        $course->forceDelete();
     }
 
     /** Move a deleted course back out of the bin (it comes back as a draft). */
@@ -372,13 +418,11 @@ class CourseController extends Controller
     }
 
     /** Delete a course from the bin for good, with its lessons and files. */
-    public function superForceDelete(int $id)
+    public function superForceDelete(Request $request, int $id)
     {
+        self::mustConfirm($request->input('confirm'));
         $course = Course::onlyTrashed()->with('items')->findOrFail($id);
-        foreach ($course->items as $item) {
-            CourseBuilderController::deleteFiles($item);
-        }
-        $course->forceDelete();
+        self::wipe($course);
 
         return response()->noContent();
     }
@@ -470,20 +514,24 @@ class CourseController extends Controller
         return self::checkMadrasa($this->rules($request, $partial));
     }
 
-    /** Only Madrasa Support courses keep a board / syllabus / class, and those must match. */
+    /**
+     * Madrasa Support (board / syllabus / class) is retired: madrasa classes are ordinary courses in folders.
+     * A course may still carry a board and class from before; a new one is kept only when all three match.
+     */
     public static function checkMadrasa(array $data): array
     {
-        // Only Madrasa Support courses are for a board / syllabus / class.
-        if (array_key_exists('category', $data) && $data['category'] !== 'Madrasa Support') {
-            $data['board_id'] = $data['syllabus'] = $data['class_id'] = null;
-        } elseif (($data['category'] ?? null) === 'Madrasa Support') {
-            if (empty($data['board_id']) || empty($data['syllabus']) || empty($data['class_id'])) {
-                throw ValidationException::withMessages(['board_id' => 'Choose the board, syllabus and class for a Madrasa Support course.']);
+        if (empty($data['board_id']) || empty($data['syllabus']) || empty($data['class_id'])) {
+            foreach (['board_id', 'syllabus', 'class_id'] as $k) {
+                if (array_key_exists($k, $data)) {
+                    $data[$k] = null;
+                }
             }
-            $class = SchoolClass::find($data['class_id']);
-            if (! $class || $class->board_id !== (int) $data['board_id'] || $class->syllabus !== $data['syllabus']) {
-                throw ValidationException::withMessages(['class_id' => 'That class is not in the chosen board and syllabus.']);
-            }
+
+            return $data;
+        }
+        $class = SchoolClass::find($data['class_id']);
+        if (! $class || $class->board_id !== (int) $data['board_id'] || $class->syllabus !== $data['syllabus']) {
+            throw ValidationException::withMessages(['class_id' => 'That class is not in the chosen board and syllabus.']);
         }
 
         return $data;

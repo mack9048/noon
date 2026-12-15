@@ -117,6 +117,9 @@ class BugReportDay1Test extends TestCase
         $this->assertNotContains('Class 2 Tajweed', $titles);
         $this->as($student)->getJson("/api/courses/{$two->id}")->assertNotFound();
         $this->as($student)->getJson("/api/courses/{$three->id}")->assertOk();
+        // Once the admin adds the course to the student, it always shows (Madrasa Support is retired).
+        $two->students()->attach($student->id, ['paid_at' => now()]);
+        $this->as($student)->getJson("/api/courses/{$two->id}")->assertOk();
 
         // Institution admin is unchanged: sees both.
         $admin = $this->member($t, 'admin');

@@ -290,9 +290,6 @@ export function NewStudentScreen() {
         <CoursePicker value={courseIds} onChange={setCourseIds} />
         <T v="small">You can add more courses later from the student's record.</T>
       </Panel>
-      <Panel title="MADRASA SUPPORT" right={<Switch accessibilityLabel="Madrasa Support" value={madrasa} onValueChange={setMadrasa} />}>
-        {madrasa ? <MadrasaPicker value={place} onChange={setPlace} /> : <T v="small">Only for students who follow the madrasa textbooks. Switch on to choose the board, syllabus and class.</T>}
-      </Panel>
       <Panel title="PARENT">
         <Input label="Parent name" value={f.parent_name} onChangeText={set('parent_name')} placeholder="Father / mother / guardian" />
         <PhoneInput label="WhatsApp number" value={f.parent_phone} onChange={set('parent_phone')} />

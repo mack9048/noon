@@ -75,10 +75,9 @@ export function CoursesScreen() {
         </LinearGradient>
       </Pressable>
       {cats.length > 1 ? <View style={{ marginTop: 12 }}><ChoiceChips value={cat} onChange={setCat} options={[{ key: 'all', label: `All · ${all.length}` }, ...cats.map((k) => ({ key: k, label: k }))]} /></View> : null}
-      <T v="h2" style={{ marginTop: 16, marginBottom: 10 }}>{cat === 'all' ? 'All courses' : cat} · {courses.length + (cat === 'all' ? 1 : 0)}</T>
+      <T v="h2" style={{ marginTop: 16, marginBottom: 10 }}>{cat === 'all' ? 'All courses' : cat} · {courses.length}</T>
       {list.loading ? <Loading /> : list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> : (
         <Grid cols={{ phone: 1, tablet: 2, desktop: 3 }} gap={12}>
-          {cat === 'all' ? <MadrasaSupportCard /> : null}
           {courses.map((c) => <CourseCard key={c.id} c={c} />)}
         </Grid>
       )}

@@ -126,7 +126,6 @@ export const SUPER_MORE: MoreLink[] = [
   ['Website', '/super/website', 'globe-outline', colors.mint],
   ['Users · Log in as', '/super/users', 'people-outline', colors.sky],
   ['Courses', '/super/content?tab=courses', 'school-outline', colors.lav],
-  ['Madrasa Support', '/super/madrasa', 'library-outline', colors.mint],
   ['Nooni', '/super/nooni', 'chatbubble-ellipses-outline', colors.sky],
   ['Approvals', '/super/content?tab=courses&status=pending', 'checkmark-done-outline', colors.mint],
   ['Profile', '/super/profile', 'person-circle-outline', colors.sky],

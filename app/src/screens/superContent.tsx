@@ -1,7 +1,7 @@
 // Super admin "Content": Courses, Games and Resources (audio books and study tools) as grids,
 // each filtered by status. Deleted items wait in a bin where they can be restored or deleted for good.
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Input } from '@/components/kit2';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { Chips, demoNote, Tabs } from '@/components/kit';
 import { api, ApiError } from '@/lib/api';
 import { confirmBox, say } from '@/lib/dialog';
 import { useApi } from '@/lib/useApi';
+import { useLayout } from '@/lib/useLayout';
 import type { Course, StudyTool, ToolType } from '@/lib/types';
 import type { HtmlGame } from '@/lib/games';
 import { colors, fonts, scriptFont } from '@/theme/tokens';
@@ -44,22 +45,71 @@ export function SuperContentScreen() {
   );
 }
 
-/** Restore / delete-for-good buttons on a card in the bin. */
-function BinActions({ onRestore, onForever }: { onRestore: () => Promise<void>; onForever: () => Promise<void> }) {
+/** Restore / delete-for-good buttons on a card in the bin. Deleting for good needs DELETE typed in. */
+function BinActions({ name, onRestore, onForever }: { name: string; onRestore: () => Promise<void>; onForever: (typed: string) => Promise<void> }) {
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
-  const run = (f: () => Promise<void>) => async () => { setBusy(true); try { await f(); } catch (e) { err(e); } finally { setBusy(false); setSure(false); } };
-  return sure ? (
-    <Row gap={6}>
-      <Button title="Delete forever" kind="danger" loading={busy} style={{ height: 36, paddingHorizontal: 10, flex: 1 }} onPress={run(onForever)} />
-      <Button title="Keep" kind="ghost" style={{ height: 36, paddingHorizontal: 10 }} onPress={() => setSure(false)} />
-    </Row>
-  ) : (
-    <Row gap={6}>
-      <Button title="Restore" icon="arrow-undo" loading={busy} style={{ height: 36, paddingHorizontal: 10, flex: 1 }} onPress={run(onRestore)} />
-      <Button title="Delete" kind="ghost" style={{ height: 36, paddingHorizontal: 10 }} onPress={() => setSure(true)} />
-    </Row>
+  const restore = async () => { setBusy(true); try { await onRestore(); } catch (e) { err(e); } finally { setBusy(false); } };
+  return (
+    <>
+      <Row gap={6}>
+        <Button title="Restore" icon="arrow-undo" loading={busy} style={{ height: 36, paddingHorizontal: 10, flex: 1 }} onPress={restore} />
+        <Button title="Delete" kind="ghost" style={{ height: 36, paddingHorizontal: 10 }} onPress={() => setSure(true)} />
+      </Row>
+      <TypeToDelete open={sure} title={`Delete “${name}” for good?`} text="It is removed with its files and cannot be brought back." onClose={() => setSure(false)} onConfirm={onForever} />
+    </>
   );
+}
+
+/** Deleting for good: the person must type DELETE before the red button works. */
+export function TypeToDelete({ open, title, text, onClose, onConfirm }: { open: boolean; title: string; text: string; onClose: () => void; onConfirm: (typed: string) => Promise<void> }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return null;
+  const ok = typed.trim().toUpperCase() === 'DELETE';
+  const close = () => { setTyped(''); onClose(); };
+  const go = async () => { setBusy(true); try { await onConfirm(typed.trim()); close(); } catch (e) { err(e); } finally { setBusy(false); } };
+  return (
+    <Modal transparent animationType="fade" onRequestClose={close}>
+      <Pressable accessibilityLabel="Close" onPress={close} style={{ flex: 1, backgroundColor: 'rgba(11,42,53,0.42)', justifyContent: 'center', padding: 20 }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#FFF', borderRadius: 26, padding: 18, gap: 12, width: '100%', maxWidth: 440, alignSelf: 'center' }}>
+          <Row gap={10}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FDECEC', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="warning" size={20} color={colors.red} /></View>
+            <T v="h3" style={{ flex: 1 }} numberOfLines={3}>{title}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={colors.ink} /></Pressable>
+          </Row>
+          <T>{text}</T>
+          <Input label="Type DELETE to confirm" value={typed} onChangeText={setTyped} placeholder="DELETE" autoCapitalize="characters" autoCorrect={false} />
+          <Row gap={8}>
+            <Button title="Delete for good" kind="danger" icon="trash" loading={busy} disabled={!ok} style={{ flex: 1 }} onPress={go} />
+            <Button title="Keep" kind="ghost" onPress={close} />
+          </Row>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** Web (computer): a course card you can pick up with the mouse… */
+function DragCard({ id, onStart, onEnd, children }: { id: number; onStart: (id: number) => void; onEnd: () => void; children: React.ReactNode }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
+  return React.createElement('div', {
+    draggable: true, title: 'Drag onto a folder to move it',
+    onDragStart: (e: any) => { e.dataTransfer.setData('text/plain', `course:${id}`); e.dataTransfer.effectAllowed = 'move'; onStart(id); },
+    onDragEnd: onEnd, style: { cursor: 'grab', height: '100%' },
+  }, children);
+}
+
+/** …and a place to drop it (a folder, or “No folder”). */
+function DropOn({ onDrop, children, style }: { onDrop: (id: number) => void; children: (over: boolean) => React.ReactNode; style?: any }) {
+  const [over, setOver] = useState(false);
+  if (Platform.OS !== 'web') return <>{children(false)}</>;
+  return React.createElement('div', {
+    style: { height: '100%', ...style },
+    onDragOver: (e: any) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over) setOver(true); },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: any) => { e.preventDefault(); setOver(false); const m = /^course:(\d+)$/.exec(e.dataTransfer.getData('text/plain') || ''); if (m) onDrop(Number(m[1])); },
+  }, children(over));
 }
 
 function StatusPill({ text, tone }: { text: string; tone: 'green' | 'amber' | 'violet' | 'red' | 'grey' }) {
@@ -119,9 +169,24 @@ function CoursesGrid() {
   const allFolders = [...new Set([...all, ...(bin.data ?? [])].map((c) => c.folder).filter(Boolean) as string[])].sort();
   const [moving, setMoving] = useState<SuperCourse | null>(null);
   const [editing, setEditing] = useState<FolderEdit | null>(null);
+  const [forever, setForever] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<number | null>(null);
+  const { device } = useLayout();
+  const dragging = dragId != null ? all.find((c) => c.id === dragId) ?? null : null;
+  const canDrag = Platform.OS === 'web' && device !== 'phone' && f !== 'deleted';
   const dropFolder = async (name: string) => {
-    if (!(await confirmBox(`Delete the folder “${name}”? Its courses are not deleted — they move back to the main list.`, { yes: 'Delete folder', danger: true }))) return;
-    try { await api.del(`/super/course-folders?name=${encodeURIComponent(name)}`); say('Folder deleted. Its courses are back in the main list.'); router.setParams({ folder: '' } as any); reload(); } catch (e) { err(e); }
+    const n = all.filter((c) => c.folder === name).length;
+    if (!(await confirmBox(`Move the folder “${name}” and its ${n} course${n === 1 ? '' : 's'} to the Recycle bin?\n\nStudents cannot open them while they are in the bin. You can restore the whole folder from the Recycle bin at any time.`, { yes: 'Move to Recycle bin', danger: true }))) return;
+    try { await api.del(`/super/course-folders?name=${encodeURIComponent(name)}`); say(`“${name}” is in the Recycle bin. Restore it from there if this was a mistake.`); router.setParams({ folder: '' } as any); reload(); } catch (e) { err(e); }
+  };
+  const restoreFolder = async (name: string) => {
+    try { const r = await api.post<{ courses: number }>('/super/course-folders/restore', { name }); say(`“${name}” is back with its ${r.courses} course${r.courses === 1 ? '' : 's'}.`); router.setParams({ folder: '', status: 'published' } as any); reload(); } catch (e) { err(e); }
+  };
+  const moveTo = async (id: number, to: string | null) => {
+    setDragId(null);
+    const c = all.find((x) => x.id === id);
+    if (!c || (c.folder ?? null) === to) return;
+    try { await api.put(`/super/courses/${id}/folder`, { folder: to }); say(to ? `“${c.title}” moved to “${to}”.` : `“${c.title}” taken out of its folder.`); reload(); } catch (e) { err(e); }
   };
   const smallBtn = (label: string, icon: any, onPress: () => void, danger = false) => (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
@@ -136,12 +201,35 @@ function CoursesGrid() {
     <>
       <Chips value={f} onChange={setF} options={[
         { key: 'published', label: `Published · ${groups.published.length}` }, { key: 'pending', label: `Pending approval · ${groups.pending.length}` },
-        { key: 'draft', label: `Drafts · ${groups.draft.length}` }, { key: 'rejected', label: `Rejected · ${groups.rejected.length}` }, { key: 'deleted', label: `Deleted · ${groups.deleted.length}` },
+        { key: 'draft', label: `Drafts · ${groups.draft.length}` }, { key: 'rejected', label: `Rejected · ${groups.rejected.length}` }, { key: 'deleted', label: `Recycle bin · ${groups.deleted.length}` },
       ]} />
+      <TypeToDelete open={!!forever} title={`Delete the folder “${forever}” for good?`} text={`All ${bin.data?.filter((c) => c.folder === forever).length ?? 0} courses in it are removed with their lessons and files, and cannot be brought back.`}
+        onClose={() => setForever(null)} onConfirm={async (typed) => { await api.del(`/super/course-folders/forever?name=${encodeURIComponent(forever ?? '')}&confirm=${encodeURIComponent(typed)}`); say('Deleted for good.'); router.setParams({ folder: '' } as any); reload(); }} />
+      {f === 'deleted' && !folder ? <T v="small" style={{ marginBottom: 8 }}>Deleted courses and folders wait here. Restore brings them back; Delete removes them for good (you must type DELETE).</T> : null}
+      {canDrag && !dragging ? <T v="small" style={{ marginBottom: 8 }}>Tip: drag a course with the mouse and drop it on a folder to move it.</T> : null}
+      {dragging ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: 10, borderRadius: 18, backgroundColor: '#F1EEFD', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.violet, marginBottom: 10 }}>
+          <T v="small" style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>Drop “{dragging.title}” on:</T>
+          {allFolders.filter((x) => x !== dragging.folder).map((x) => (
+            <DropOn key={x} onDrop={(id) => moveTo(id, x)}>{(over) => (
+              <View style={{ height: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: over ? colors.violet : '#FFF' }}>
+                <Ionicons name="folder" size={15} color={over ? '#FFF' : colors.violet} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: over ? '#FFF' : colors.lav[1] }}>{x}</T>
+              </View>)}
+            </DropOn>
+          ))}
+          {dragging.folder ? (
+            <DropOn onDrop={(id) => moveTo(id, null)}>{(over) => (
+              <View style={{ height: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: over ? colors.ink : '#FFF' }}>
+                <Ionicons name="exit-outline" size={15} color={over ? '#FFF' : colors.ink} /><T style={{ fontSize: 13, fontFamily: fonts.semibold, color: over ? '#FFF' : colors.ink }}>No folder</T>
+              </View>)}
+            </DropOn>
+          ) : null}
+        </View>
+      ) : null}
       {f === 'pending' && rows.length ? <Button title="Open approvals" icon="checkmark-done" kind="ghost" style={{ alignSelf: 'flex-start', height: 40, marginBottom: 8 }} onPress={() => router.push('/super/approvals' as any)} /> : null}
       <FolderSheet course={moving} folders={allFolders} onClose={(changed) => { setMoving(null); if (changed) reload(); }} />
       <FolderEditor edit={editing} courses={all} folders={allFolders} onClose={(to) => { setEditing(null); if (to !== undefined) { reload(); if (to) router.setParams({ folder: to } as any); } }} />
-      {!folder && f !== 'deleted' ? (
+      {!folder && f !== 'deleted' && !dragging ? (
         <View style={{ flexDirection: 'row', marginBottom: 10 }}>{smallBtn('New folder', 'folder-open-outline', () => setEditing({ mode: 'new' }))}</View>
       ) : null}
       {folder ? (
@@ -153,38 +241,48 @@ function CoursesGrid() {
           </Pressable>
           <Ionicons name="folder-open" size={20} color={colors.violet} /><T v="h3" numberOfLines={1} style={{ flex: 1 }}>{folder}</T>
         </Row>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {smallBtn('Add courses', 'add-circle-outline', () => setEditing({ mode: 'add', name: folder }))}
-          {smallBtn('Rename', 'create-outline', () => setEditing({ mode: 'rename', name: folder }))}
-          {smallBtn('Delete folder', 'trash-outline', () => dropFolder(folder), true)}
-        </View>
+        {f === 'deleted' ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {smallBtn('Restore folder', 'arrow-undo', () => restoreFolder(folder))}
+            {smallBtn('Delete folder for good', 'trash-outline', () => setForever(folder), true)}
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {smallBtn('Add courses', 'add-circle-outline', () => setEditing({ mode: 'add', name: folder }))}
+            {smallBtn('Rename', 'create-outline', () => setEditing({ mode: 'rename', name: folder }))}
+            {smallBtn('Delete folder', 'trash-outline', () => dropFolder(folder), true)}
+          </View>
+        )}
         </View>
       ) : null}
       {(live.loading && !live.data) || (f === 'deleted' && bin.loading && !bin.data) ? <Loading /> : !rows.length && (folder || !folders.length) ? <Empty text={f === 'deleted' ? 'The bin is empty.' : 'No courses here.'} /> : (
         <Grid cols={GRID} gap={10}>
           {(folder ? [] : folders).map((name) => {
             const list = inStatus.filter((c) => c.folder === name);
-            return (
-              <Pressable key={`folder-${name}`} accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => router.setParams({ folder: name } as any)}
-                style={({ pressed }) => ({ borderRadius: 22, backgroundColor: colors.lav[0], minHeight: 170, padding: 16, justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: 1, borderColor: '#C9BEF5' })}>
-                <Ionicons name="folder" size={44} color={colors.violet} />
+            const tile = (over: boolean) => (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Folder ${name}, ${list.length} courses`} onPress={() => router.setParams({ folder: name } as any)}
+                style={({ pressed }) => ({ borderRadius: 22, backgroundColor: over ? '#DCD3FF' : f === 'deleted' ? '#EEF1F3' : colors.lav[0], minHeight: 170, padding: 16, justifyContent: 'space-between', opacity: pressed ? 0.9 : 1, borderWidth: over ? 2.5 : 1, borderColor: over ? colors.violet : '#C9BEF5', borderStyle: over ? 'dashed' : 'solid' })}>
+                <Ionicons name={over ? 'folder-open' : 'folder'} size={44} color={f === 'deleted' ? colors.muted : colors.violet} />
                 <View style={{ gap: 2 }}>
                   <T style={{ fontFamily: scriptFont(name), fontSize: 16, color: colors.lav[1] }} numberOfLines={2}>{name}</T>
-                  <T v="small">{list.length} course{list.length === 1 ? '' : 's'}</T>
+                  <T v="small">{over ? 'Drop here' : `${list.length} course${list.length === 1 ? '' : 's'}${f === 'deleted' ? ' · in bin' : ''}`}</T>
                 </View>
               </Pressable>
             );
+            return canDrag ? <DropOn key={`folder-${name}`} onDrop={(id) => moveTo(id, name)}>{tile}</DropOn> : <React.Fragment key={`folder-${name}`}>{tile(false)}</React.Fragment>;
           })}
           {rows.map((c) => (
-            <ContentCard key={c.id} tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={(c as any).thumbnail_url ?? c.logo_url} title={c.title}
+            <DragCard key={c.id} id={c.id} onStart={canDrag ? setDragId : () => {}} onEnd={() => setDragId(null)}>
+            <ContentCard tint={[c.cover + '33', c.cover]} glyph={GLYPH[c.category] ?? c.title[0]} image={(c as any).thumbnail_url ?? c.logo_url} title={c.title}
               meta={[`${c.lessons_count} lesson${c.lessons_count === 1 ? '' : 's'}${(c as any).items_count != null && (c as any).items_count !== c.lessons_count ? ` · ${(c as any).items_count} item${(c as any).items_count === 1 ? '' : 's'}` : ''}`, (c as any).empty_lessons_count ? `${(c as any).empty_lessons_count} empty` : null, c.category, c.institution ? `by ${c.institution}` : null, f === 'deleted' && c.deleted_at ? `deleted ${ago(c.deleted_at)}` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : pill(c)}
               onPress={f === 'deleted' ? undefined : () => router.push((f === 'pending' ? '/super/approvals' : `/super/courses/${c.id}`) as any)}
-              bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/courses/${c.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/courses/${c.id}/forever`); reload(); }} />
+              bin={f === 'deleted' ? <BinActions name={c.title} onRestore={async () => { await api.post(`/super/courses/${c.id}/restore`); say(`“${c.title}” is back as a draft${c.folder ? ` in “${c.folder}”` : ''}. Publish it again when ready.`); reload(); }} onForever={async (typed) => { await api.del(`/super/courses/${c.id}/forever?confirm=${encodeURIComponent(typed)}`); reload(); }} />
                 : <Pressable accessibilityRole="button" accessibilityLabel={`Move ${c.title} to a folder`} onPress={() => setMoving(c)}
                     style={{ alignSelf: 'flex-start', height: 32, borderRadius: 16, paddingHorizontal: 12, backgroundColor: '#F1EEFD', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ionicons name="folder-outline" size={14} color={colors.violet} /><T style={{ fontSize: 12, fontFamily: fonts.semibold, color: colors.violet }}>{c.folder ? 'Move' : 'Add to folder'}</T>
                   </Pressable>} />
+            </DragCard>
           ))}
         </Grid>
       )}
@@ -315,7 +413,7 @@ function GamesGrid() {
               meta={[g.mode === 'group' ? 'Group' : 'Solo', g.age_group, f === 'deleted' ? `deleted ${ago(g.deleted_at)}` : `${g.plays} plays`].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : g.status === 'live' ? <StatusPill text="Published" tone="green" /> : <StatusPill text="Not published" tone="amber" />}
               onPress={f === 'deleted' ? undefined : () => router.push(`/super/games/${g.id}` as any)}
-              bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/games/${g.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/games/${g.id}/forever`); reload(); }} /> : undefined} />
+              bin={f === 'deleted' ? <BinActions name={g.title} onRestore={async () => { await api.post(`/super/games/${g.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/games/${g.id}/forever`); reload(); }} /> : undefined} />
           ))}
         </Grid>
       )}
@@ -387,7 +485,7 @@ function ResourcesGrid({ newType, onNewDone }: { newType: ToolType | null; onNew
               meta={[toolLabel(t.type), t.author, f === 'deleted' ? `deleted ${ago(t.deleted_at)}` : t.views ? `${t.views} opens` : null].filter(Boolean).join(' · ')}
               status={f === 'deleted' ? <StatusPill text="Deleted" tone="grey" /> : t.status === 'live' ? <StatusPill text="Published" tone="green" /> : <StatusPill text="Draft" tone="amber" />}
               onPress={f === 'deleted' ? undefined : () => setEditing(t)}
-              bin={f === 'deleted' ? <BinActions onRestore={async () => { await api.post(`/super/study-tools/${t.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/study-tools/${t.id}/forever`); reload(); }} /> : undefined} />
+              bin={f === 'deleted' ? <BinActions name={t.title} onRestore={async () => { await api.post(`/super/study-tools/${t.id}/restore`); reload(); }} onForever={async () => { await api.del(`/super/study-tools/${t.id}/forever`); reload(); }} /> : undefined} />
           ))}
         </Grid>
       )}

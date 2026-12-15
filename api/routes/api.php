@@ -327,6 +327,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/course-folders', [CourseController::class, 'superFolderStore']);
         Route::put('/course-folders', [CourseController::class, 'superFolderRename']);
         Route::delete('/course-folders', [CourseController::class, 'superFolderDestroy']);
+        Route::post('/course-folders/restore', [CourseController::class, 'superFolderRestore']);
+        Route::delete('/course-folders/forever', [CourseController::class, 'superFolderForceDelete']);
         Route::delete('/courses/{id}/forever', [CourseController::class, 'superForceDelete'])->whereNumber('id');
         Route::post('/courses/{course}/items', [CourseController::class, 'superAddItem']);
         Route::delete('/course-items/{item}', [CourseBuilderController::class, 'destroyItem']);

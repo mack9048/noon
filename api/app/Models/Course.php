@@ -126,10 +126,12 @@ class Course extends Model
         }
         // A student only sees courses made for their own class, board and syllabus (Madrasa Support is class by class).
         // Courses that are not tied to a class / board / syllabus stay open. Admins, teachers and super admin are unaffected.
+        // A course the student is enrolled in always shows (madrasa classes are now ordinary courses the admin adds).
         if ($user->role === 'student') {
-            $q->where(fn ($w) => $w->whereNull('class_id')->orWhere('class_id', $user->class_id))
-                ->where(fn ($w) => $w->whereNull('board_id')->orWhere('board_id', $user->board_id))
-                ->where(fn ($w) => $w->whereNull('syllabus')->orWhere('syllabus', $user->syllabus));
+            $q->where(fn ($o) => $o->whereHas('students', fn ($s) => $s->where('users.id', $user->id))
+                ->orWhere(fn ($m) => $m->where(fn ($w) => $w->whereNull('class_id')->orWhere('class_id', $user->class_id))
+                    ->where(fn ($w) => $w->whereNull('board_id')->orWhere('board_id', $user->board_id))
+                    ->where(fn ($w) => $w->whereNull('syllabus')->orWhere('syllabus', $user->syllabus))));
         }
 
         return $q;

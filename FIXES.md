@@ -100,3 +100,10 @@ Not yet done / unverified: see final report.
 - Teachers (Classes → Activities to check; admin More; super Content → Activities → To check): open the work, mark with the red pen, marks / out of, comment, voice note (recorded in the browser), Checked or Ask to redo. Photos open as a page the teacher can draw on.
 - Which classes: games, study tools and activities can be limited to chosen classes (course_ids; empty = every class).
 - Server: migration 003800, ActivityController, resources/kit/activity-kit.js (deploy zip must include resources/kit). Update 44.
+
+## Madrasa Support retired; folders with a Recycle bin
+- Madrasa Support (board / syllabus / class) is no longer offered: removed from the student record, admission form, course editor, Our Courses, the student start page, super More / Overview and Nooni shortcuts. Madrasa classes are now ordinary courses, grouped in course folders. Old data is kept.
+- A course the student is enrolled in always shows, even if an older course still carries a board / class.
+- Delete folder: the folder and all its courses go to the Recycle bin together (students cannot open them meanwhile). In the bin, open the folder → Restore folder (everything back as it was) or Delete folder for good.
+- Delete for good (course, folder, game, resource) needs DELETE typed in; the server also checks `confirm=DELETE` for courses and folders.
+- Computer: drag a course card onto a folder (or onto the folder chips / “No folder” bar that appears while dragging) to move it. Phone: the Move / Add to folder button.

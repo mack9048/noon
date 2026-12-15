@@ -31,8 +31,21 @@ class CourseFolderTest extends TestCase
         $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Inkid', 'to' => 'Inkid courses'])->assertOk()->assertJsonPath('courses', 2);
         $this->as($boss)->putJson('/api/super/course-folders', ['from' => 'Nope', 'to' => 'Y'])->assertNotFound();
         $this->assertSame(['Inkid courses', 'Inkid courses'], collect($this->as($boss)->getJson('/api/super/courses')->json())->pluck('folder')->all());
+        // Deleting a folder sends it and its courses to the bin, still together; restore brings them back as they were.
+        $status = collect($this->as($boss)->getJson('/api/super/courses')->json())->pluck('status')->sort()->values()->all();
         $this->as($boss)->deleteJson('/api/super/course-folders', ['name' => 'Inkid courses'])->assertOk()->assertJsonPath('courses', 2);
-        $this->assertSame(2, collect($this->as($boss)->getJson('/api/super/courses')->json())->whereNull('folder')->count());
+        $this->as($boss)->deleteJson('/api/super/course-folders', ['name' => 'Inkid courses'])->assertNotFound();
+        $this->as($boss)->getJson('/api/super/courses')->assertJsonCount(0);
+        $this->assertSame(['Inkid courses', 'Inkid courses'], collect($this->as($boss)->getJson('/api/super/courses?deleted=1')->json())->pluck('folder')->all());
+        $this->as($boss)->postJson('/api/super/course-folders/restore', ['name' => 'Inkid courses'])->assertOk()->assertJsonPath('courses', 2);
+        $this->assertSame($status, collect($this->as($boss)->getJson('/api/super/courses')->json())->pluck('status')->sort()->values()->all());
+        // Deleting a folder for good: only from the bin, and only after typing DELETE.
+        $this->as($boss)->deleteJson('/api/super/course-folders/forever', ['name' => 'Inkid courses', 'confirm' => 'DELETE'])->assertNotFound();
+        $this->as($boss)->deleteJson('/api/super/course-folders', ['name' => 'Inkid courses'])->assertOk();
+        $this->as($boss)->deleteJson('/api/super/course-folders/forever', ['name' => 'Inkid courses', 'confirm' => 'yes'])->assertUnprocessable();
+        $this->as($boss)->getJson('/api/super/courses?deleted=1')->assertJsonCount(2);
+        $this->as($boss)->deleteJson('/api/super/course-folders/forever', ['name' => 'Inkid courses', 'confirm' => 'DELETE'])->assertOk()->assertJsonPath('courses', 2);
+        $this->as($boss)->getJson('/api/super/courses?deleted=1')->assertJsonCount(0);
         $t = User::create(['name' => 'T', 'email' => 't@x.test', 'password' => 'secret123', 'role' => 'teacher']);
         $this->as($t)->deleteJson('/api/super/course-folders', ['name' => 'X'])->assertForbidden();
     }

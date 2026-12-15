@@ -11,7 +11,7 @@ const S = (key: string, label: string, href: string): Screen => ({ key, label, h
 
 const STUDENT: Screen[] = [
   S('home', 'Campus (home)', '/student'), S('classroom', 'Classroom', '/student/classroom'), S('courses', 'Our Courses (all courses)', '/student/courses'),
-  S('madrasa-support', 'Madrasa Support (board, class)', '/student/support'), S('live', 'Live classes', '/student/live'),
+  S('live', 'Live classes', '/student/live'),
   S('games', 'Games', '/student/games'), S('quran', 'Quran', '/student/quran'), S('tools', 'Study tools', '/student/tools'),
   S('noon-buds', 'Noon Buds (age 4–6)', '/student/noon-buds'), S('attendance', 'Attendance', '/student/attendance'), S('fees', 'Fees', '/student/fees'),
   S('performance', 'Marks and performance', '/student/performance'), S('leave', 'Leave request', '/student/leave'), S('chat', 'Chat', '/student/chat'),
@@ -22,7 +22,7 @@ export const NOONI_SCREENS: Record<Role, Screen[]> = {
   student: STUDENT,
   parent: STUDENT,
   guest: [
-    S('home', 'Home', '/guest'), S('madrasa-support', 'Madrasa Support', '/guest/support'),
+    S('home', 'Home', '/guest'), 
     S('courses', 'Our Courses (all courses)', '/guest/courses'), S('games', 'Games', '/guest/games'), S('quran', 'Quran', '/guest/quran'),
     S('tools', 'Study tools', '/guest/tools'), S('unlock', 'Unlock or join an institution', '/guest/unlock'),
   ],
