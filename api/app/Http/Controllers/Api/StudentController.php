@@ -353,7 +353,7 @@ class StudentController extends Controller
                 $subjects = $batches->flatMap(fn ($b) => collect($b->subject_teachers ?? [])->filter(fn ($t) => (int) $t === $u->id)->keys())->unique()->values();
 
                 return [
-                    'id' => $u->id, 'name' => $u->name, 'login' => $u->email ?? $u->phone, 'phone' => $u->phone, 'email' => $u->email,
+                    'id' => $u->id, 'name' => $u->name, 'photo_url' => $u->photoUrl(), 'login' => $u->email ?? $u->phone, 'phone' => $u->phone, 'email' => $u->email,
                     'blocked' => (bool) $u->blocked, 'batches' => $mine->pluck('name')->values(), 'subjects' => $subjects,
                 ];
             });
@@ -518,7 +518,7 @@ class StudentController extends Controller
     private function row(User $u): array
     {
         return [
-            'id' => $u->id, 'name' => $u->name, 'admission_no' => $u->admission_no,
+            'id' => $u->id, 'name' => $u->name, 'admission_no' => $u->admission_no, 'photo_url' => $u->photoUrl(),
             'cls' => $u->schoolClass?->label, 'class_id' => $u->class_id, 'board' => $u->schoolClass?->board?->code, 'syllabus' => $u->class_id ? ($u->syllabus ?? 'general') : null,
             'parent' => $u->parent?->name, 'parent_phone' => $u->parent?->phone, 'blocked' => (bool) $u->blocked,
         ];

@@ -118,7 +118,7 @@ export function AdminStudentsScreen() {
       ) : (
         <View style={{ gap: 8, marginTop: 8 }}>
           {rows.map((s, i) => (
-            <ListRow key={s.id} onPress={() => router.push(`/admin/students/${s.id}` as any)} left={<Avatar name={s.name} size={44} tint={TINTS[i % 4]} />}
+            <ListRow key={s.id} onPress={() => router.push(`/admin/students/${s.id}` as any)} left={<Avatar name={s.name} size={44} tint={TINTS[i % 4]} photo={(s as any).photo_url} />}
               title={s.name} sub={[s.cls ? `Class ${s.cls}` : null, s.board, s.admission_no, s.parent ? `Parent: ${s.parent}` : null].filter(Boolean).join(' · ')}
               right={<Ionicons name="chevron-forward" size={18} color={colors.muted} />} />
           ))}
@@ -137,7 +137,7 @@ export function AdminStudentDetailScreen() {
     <Screen>
       <Header title="" right={<Pill label="Edit" icon="create-outline" filled onPress={() => router.push(`/admin/students/${s.id}/edit` as any)} />} />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar name={s.name} size={62} tint={pastel.lav} />
+        <Avatar name={s.name} size={62} tint={pastel.lav} photo={(s as any).photo_url} />
         <View style={{ flex: 1 }}>
           <T v="h2">{s.name}</T>
           <T v="small">{s.cls ? `Class ${s.cls}` : 'No class'}{s.board ? ` · ${s.board} board` : ''} · joined {s.joined}</T>
@@ -763,7 +763,7 @@ export function AdminTeachersRealScreen() {
       ) : (
         <View style={{ gap: 8 }}>
           {data.map((t, i) => (
-            <ListRow key={t.id} onPress={() => router.push(`/admin/teachers/${t.id}` as any)} left={<Avatar name={t.name} size={44} tint={TINTS[i % 4]} />} title={t.name}
+            <ListRow key={t.id} onPress={() => router.push(`/admin/teachers/${t.id}` as any)} left={<Avatar name={t.name} size={44} tint={TINTS[i % 4]} photo={(t as any).photo_url} />} title={t.name}
               sub={[t.subjects.length ? t.subjects.join(', ') : null, t.batches.length ? `${t.batches.length} batch${t.batches.length > 1 ? 'es' : ''}` : 'No batch yet', t.login].filter(Boolean).join(' · ')}
               right={t.blocked ? <Tag text="Blocked" tone="pink" /> : t.phone ? <SmallButton title="WhatsApp" onPress={() => wa(t.phone!, `Assalamu alaikum ${t.name},`)} /> : undefined} />
           ))}

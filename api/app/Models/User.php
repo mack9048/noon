@@ -71,6 +71,12 @@ class User extends Authenticatable
             ->orderBy('id')->get();
     }
 
+    /** The profile picture, or null (the app then shows the first letter). */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(User::class, 'parent_id');
@@ -118,7 +124,7 @@ class User extends Authenticatable
             'board_id' => $this->board_id,
             'class_id' => $this->class_id,
             'avatar_initial' => mb_substr($this->name, 0, 1),
-            'photo_url' => $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null,
+            'photo_url' => $this->photoUrl(),
             // Profile details shown on the profile/bio pages
             'email' => $this->email,
             'phone' => $this->phone,

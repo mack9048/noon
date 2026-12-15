@@ -130,7 +130,7 @@ export function AdminPeopleScreen() {
       {loading && !data ? <Loading /> : error ? <Empty text={error} /> : !data?.length ? <Empty text="No one found." /> : (
         <View style={{ gap: 8 }}>
           {data.map((p, i) => (
-            <ListRow key={p.id} left={<Avatar name={p.name} size={44} tint={tints[i % 4]} />} title={p.name}
+            <ListRow key={p.id} left={<Avatar name={p.name} size={44} tint={tints[i % 4]} photo={(p as any).photo_url} />} title={p.name}
               sub={[ROLE_LABEL[p.role], p.login, p.parent ? `Parent: ${p.parent.name}${p.parent.phone ? ` · ${p.parent.phone}` : ''}` : null, p.blocked ? 'Blocked' : null].filter(Boolean).join(' · ')}
               right={<SmallButton title="Password" onPress={() => setPick(p)} />} />
           ))}

@@ -1,6 +1,6 @@
 // Teacher app screens from the design canvas.
 import React, { useMemo, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Image, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Grid, Header, Row, Screen, T } from '@/components/ui';
@@ -25,7 +25,8 @@ export function TeacherHomeScreen() {
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="My profile" onPress={() => router.push('/teacher/profile' as any)}
           style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.lav[0], alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}>
-          <T style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>{(user?.name ?? 'Ustad Ahmed').split(' ').map((w) => w[0]).slice(0, 2).join('')}</T>
+          {user?.photo_url ? <Image source={{ uri: user.photo_url }} style={{ width: 48, height: 48, borderRadius: 24 }} />
+            : <T style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>{(user?.name ?? 'Ustad Ahmed').split(' ').map((w) => w[0]).slice(0, 2).join('')}</T>}
         </Pressable>
       </Row>
       <Row style={{ justifyContent: 'space-between', marginTop: 14 }}>

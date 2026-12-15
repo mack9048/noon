@@ -101,6 +101,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::put('/me/password', [AuthController::class, 'changePassword']);
     Route::post('/me/delete', [AuthController::class, 'deleteAccount']);
     Route::post('/auth/join-tenant', [AuthController::class, 'joinTenant'])->middleware('throttle:join');
+    Route::post('/auth/photo', [AuthController::class, 'photo'])->middleware('throttle:20,1');
     Route::get('/auth/family', [AuthController::class, 'family']);
     Route::post('/auth/family', [AuthController::class, 'familyAdd'])->middleware('throttle:20,1');
     Route::post('/auth/family/{id}/switch', [AuthController::class, 'familySwitch'])->whereNumber('id')->middleware('throttle:60,1');
@@ -183,6 +184,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/live-sessions/{id}/moderate', [LiveSessionController::class, 'moderate'])->whereNumber('id');
 
         Route::get('/conversations', [ChatController::class, 'index']);
+        Route::get('/chat/contacts', [ChatController::class, 'contacts']);
+        Route::post('/conversations', [ChatController::class, 'start'])->middleware('throttle:60,1');
         Route::get('/conversations/{conversation}/messages', [ChatController::class, 'messages']);
         Route::post('/conversations/{conversation}/messages', [ChatController::class, 'send']);
     });

@@ -1,7 +1,7 @@
 // Small building blocks shared by the screens from the design canvas.
 import { say } from '@/lib/dialog';
 import React from 'react';
-import { Alert, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { T, Row } from './ui';
@@ -16,7 +16,8 @@ export const pastel = {
 };
 
 /** Round avatar with initials. */
-export function Avatar({ name, size = 44, tint = colors.lav }: { name: string; size?: number; tint?: Pastel }) {
+export function Avatar({ name, size = 44, tint = colors.lav, photo }: { name: string; size?: number; tint?: Pastel; photo?: string | null }) {
+  if (photo) return <Image source={{ uri: photo }} accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint[0] }} />;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint[0], alignItems: 'center', justifyContent: 'center' }}>

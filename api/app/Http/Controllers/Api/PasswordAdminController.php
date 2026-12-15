@@ -36,7 +36,7 @@ class PasswordAdminController extends Controller
             ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'teacher' THEN 2 WHEN 'parent' THEN 3 ELSE 4 END")->orderBy('name')
             ->limit(300)->get()
             ->map(fn (User $u) => [
-                'id' => $u->id, 'name' => $u->name, 'role' => $u->role,
+                'id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'photo_url' => $u->photoUrl(),
                 'login' => $u->email ?? $u->admission_no ?? $u->phone,
                 'email' => $u->email, 'phone' => $u->phone, 'admission_no' => $u->admission_no,
                 'tenant_id' => $u->tenant_id, 'blocked' => (bool) $u->blocked,

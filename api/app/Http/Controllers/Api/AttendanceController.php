@@ -86,7 +86,7 @@ class AttendanceController extends Controller
         $absent = $rows->where('status', 'absent')->groupBy('student_id')->map->count()->sortDesc()->take(100);
         $people = User::with(['schoolClass', 'parent'])->whereIn('id', $absent->keys())->get()->keyBy('id');
         $absentList = $absent->map(fn ($n, $sid) => isset($people[$sid]) ? [
-            'id' => $sid, 'name' => $people[$sid]->name, 'cls' => $people[$sid]->schoolClass?->label, 'days' => $n,
+            'id' => $sid, 'name' => $people[$sid]->name, 'photo_url' => $people[$sid]->photoUrl(), 'cls' => $people[$sid]->schoolClass?->label, 'days' => $n,
             'parent' => $people[$sid]->parent?->name, 'parent_phone' => $people[$sid]->parent?->phone,
         ] : null)->filter()->values();
 

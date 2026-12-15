@@ -12,7 +12,7 @@ class Conversation extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['tenant_id', 'kind', 'title'];
+    protected $fillable = ['tenant_id', 'batch_id', 'kind', 'title'];
 
     public function users(): BelongsToMany
     {

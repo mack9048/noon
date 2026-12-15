@@ -1,7 +1,7 @@
 // Building blocks for the second round of designs: app-style icon tiles, gradient
 // profile headers, settings rows with switches, dropdowns, step tabs and colour swatches.
 import React, { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, StyleProp, ViewStyle } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, StyleProp, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
@@ -68,8 +68,10 @@ export function TileRows({ cols = 3, gap = 10, children }: { cols?: number; gap?
 }
 
 /** Gradient profile header: back/settings buttons, avatar, name, a pill and three stats. */
-export function HeroHeader({ g, initials, name, sub, pill, stats, back = true, right, logo, children }: {
+export function HeroHeader({ g, initials, name, sub, pill, stats, back = true, right, logo, children, photo, onPhoto }: {
   g: Grad; initials: string; name: string; sub?: string; pill?: string; stats?: [string, string][];
+  /** The person's picture (falls back to the initials); onPhoto: tap the picture to change it. */
+  photo?: string | null; onPhoto?: () => void;
   back?: boolean; right?: React.ReactNode; logo?: boolean; children?: React.ReactNode;
 }) {
   const path = usePathname();
@@ -83,9 +85,16 @@ export function HeroHeader({ g, initials, name, sub, pill, stats, back = true, r
         {right}
       </Row>
       <Row gap={14} style={{ marginTop: 14 }}>
-        <View style={{ width: 78, height: 78, borderRadius: 24, backgroundColor: '#E4DDFF', borderWidth: 3, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 28, color: '#46308A' }}>{initials}</Text>
-        </View>
+        <Pressable accessibilityRole={onPhoto ? 'button' : undefined} accessibilityLabel={onPhoto ? (photo ? 'Change my photo' : 'Add my photo') : undefined} disabled={!onPhoto} onPress={onPhoto}
+          style={{ width: 78, height: 78, borderRadius: 24, backgroundColor: '#E4DDFF', borderWidth: 3, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' }}>
+          {photo ? <Image source={{ uri: photo }} style={{ width: 72, height: 72, borderRadius: 21 }} />
+            : <Text style={{ fontFamily: fonts.semibold, fontSize: 28, color: '#46308A' }}>{initials}</Text>}
+          {onPhoto ? (
+            <View style={{ position: 'absolute', right: -6, bottom: -6, width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#E4DDFF' }}>
+              <Ionicons name="camera" size={14} color="#46308A" />
+            </View>
+          ) : null}
+        </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontFamily: fonts.fun, fontSize: 24, color: '#FFF' }}>{name}</Text>
           {sub ? <Text numberOfLines={2} style={{ fontFamily: fonts.regular, fontSize: 13, color: 'rgba(255,255,255,0.88)' }}>{sub}</Text> : null}

@@ -472,6 +472,10 @@ export function TeacherProfileScreen() {
       chips={(batches?.length ? batches : [{ id: 0, name: 'No batches yet' }]).map((b, i) => ({ text: b.name, tint: [colors.lav, colors.sky, colors.mint][i % 3] }))}
       rows={profileRows(user)}
       tiles={[
+        { label: 'My classes', icon: 'book-outline', tint: colors.sky, href: '/teacher/classes' },
+        { label: 'Attendance', icon: 'calendar-outline', tint: colors.mint, href: '/teacher/attendance' },
+        { label: 'Chat', icon: 'chatbubble-outline', tint: colors.butter, href: '/teacher/chat' },
+        { label: 'Meetings', icon: 'people-outline', tint: colors.sky, href: '/teacher/meetings' },
         { label: 'My leave', icon: 'airplane-outline', tint: colors.pink, href: '/teacher/leave' },
         { label: 'Settings', icon: 'settings-outline', tint: colors.lav, href: '/teacher/settings' },
       ]} settingsHref="/teacher/settings" />

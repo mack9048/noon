@@ -1,6 +1,6 @@
 // Brothers and sisters on one phone / account: see them, switch with one tap, or add another child.
 import React, { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Image, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, T } from './ui';
@@ -11,7 +11,7 @@ import { say } from '@/lib/dialog';
 import { nameProblem } from '@/lib/validate';
 import { colors, fonts } from '@/theme/tokens';
 
-type Member = { id: number; name: string; role: string; institution: string | null; current: boolean };
+type Member = { id: number; name: string; photo_url?: string | null; role: string; institution: string | null; current: boolean };
 const TINTS = [colors.lav, colors.mint, colors.butter, colors.sky, colors.pink] as const;
 
 export function FamilySwitcher() {
@@ -50,9 +50,11 @@ export function FamilySwitcher() {
             <Pressable key={m.id} accessibilityRole="button" accessibilityState={{ selected: m.current }} accessibilityLabel={m.current ? `${m.name}, current` : `Switch to ${m.name}`}
               onPress={() => open(m)} disabled={busy !== null}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingLeft: 8, paddingRight: 14, borderRadius: 24, borderWidth: 2, borderColor: m.current ? colors.violet : colors.line, backgroundColor: m.current ? '#F1EEFD' : '#FFF', opacity: busy === m.id ? 0.6 : 1 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: tint[0], alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ fontFamily: fonts.semibold, color: tint[1] }}>{m.name.trim()[0]?.toUpperCase()}</T>
-              </View>
+              {m.photo_url ? <Image source={{ uri: m.photo_url }} style={{ width: 34, height: 34, borderRadius: 17 }} /> : (
+                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: tint[0], alignItems: 'center', justifyContent: 'center' }}>
+                  <T style={{ fontFamily: fonts.semibold, color: tint[1] }}>{m.name.trim()[0]?.toUpperCase()}</T>
+                </View>
+              )}
               <View style={{ maxWidth: 150 }}>
                 <T style={{ fontFamily: fonts.semibold }} numberOfLines={1}>{m.name}</T>
                 <T v="small" numberOfLines={1}>{m.current ? 'You now' : m.institution ?? 'Learning free'}</T>

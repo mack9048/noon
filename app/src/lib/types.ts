@@ -3,6 +3,8 @@ import type { ContentKind } from '@/theme/tokens';
 export type Role = 'guest' | 'student' | 'parent' | 'teacher' | 'admin' | 'super';
 
 export interface User {
+  /** Profile picture (null: the app shows the first letter). */
+  photo_url?: string | null;
   id: number;
   name: string;
   role: Role;
@@ -100,7 +102,7 @@ export interface LeaveSummary { total: number; used: number; remaining: number; 
 
 export interface Conversation {
   id: number; title: string; kind: 'direct' | 'group' | 'office';
-  role_label: string; last_message: string; last_at: string; unread: number;
+  role_label: string; last_message: string; last_at: string; unread: number; photo_url?: string | null;
 }
 export interface Message {
   id: number; conversation_id: number; mine: boolean; sender_name: string;

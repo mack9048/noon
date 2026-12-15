@@ -266,7 +266,7 @@ export function SettingsScreen() {
   const chev = <Ionicons name="chevron-forward" size={18} color={colors.muted} />;
   return (
     <Screen>
-      <ListRow left={<Avatar name={user?.name ?? 'A'} tint={pastel.lav} />} title={user?.name ?? 'Me'} sub={profileLine(user)} />
+      <ListRow left={<Avatar name={user?.name ?? 'A'} tint={pastel.lav} photo={user?.photo_url} />} title={user?.name ?? 'Me'} sub={profileLine(user)} />
       <Section title="My family" />
       <Card style={{ paddingVertical: 2 }}><FamilySwitcher /></Card>
       <T v="h1" style={{ marginTop: 16 }}>Settings</T>

@@ -81,7 +81,7 @@ function UserList({ rows, showTenant }: { rows: UserRow[]; showTenant: boolean }
       {rows.map((u, i) => (
         <View key={u.id} style={{ borderRadius: 22, backgroundColor: '#FFF', borderWidth: 1.5, borderColor: colors.line, padding: 12, gap: 10 }}>
           <Row gap={12} style={{ alignItems: 'center' }}>
-            <Avatar name={u.name} size={44} tint={TINTS[i % 4]} />
+            <Avatar name={u.name} size={44} tint={TINTS[i % 4]} photo={(u as any).photo_url} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <T numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{u.name}</T>
               <T v="small" numberOfLines={3}>{[ROLE_LABEL[u.role], u.login, u.parent ? `Parent: ${u.parent.name}${u.parent.phone ? ` · ${u.parent.phone}` : ''}` : null, showTenant ? u.tenant_name : null, (flip[u.id] ?? u.blocked) ? 'Blocked' : null, u.role === 'guest' ? [u.phone, u.age ? `Age ${u.age}` : null, u.created_at ? `Joined ${u.created_at.slice(0, 10)}` : null].filter(Boolean).join(' · ') : null].filter(Boolean).join(' · ')}</T>

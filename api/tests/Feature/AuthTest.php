@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Batch;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -204,5 +206,17 @@ class AuthTest extends TestCase
         $b->forceFill(['parent_id' => $p->id])->save();
         $this->app['auth']->forgetGuards();
         $this->as($a)->getJson('/api/auth/family')->assertJsonCount(2);
+    }
+
+    public function test_anyone_sets_their_own_profile_photo(): void
+    {
+        Storage::fake('public');
+        $t = $this->madrasa('PHO001');
+        $teacher = $this->member($t, 'teacher', ['email' => 'ph@noon.test']);
+        $this->as($teacher)->post('/api/auth/photo', ['photo' => UploadedFile::fake()->image('me.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('id', $teacher->id);
+        $this->assertNotNull($this->getJson('/api/auth/me')->json('photo_url'));
+        $this->postJson('/api/auth/photo', ['remove' => true])->assertOk()->assertJsonPath('photo_url', null);
+        $this->assertCount(0, Storage::disk('public')->allFiles());
     }
 }

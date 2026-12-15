@@ -1,12 +1,14 @@
 // Profile and Settings pages shared by teacher, institute admin and super admin.
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Row, Screen, T, IconButton } from '@/components/ui';
 import { demoNote } from '@/components/kit';
 import { DetailRows, G, Grad, HeroHeader, OverlapCard, SettingRow, SettingsGroup, TileRows } from '@/components/kit2';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/auth';
+import { changeMyPhoto } from '@/lib/myPhoto';
+import { confirmBox } from '@/lib/dialog';
 import { colors, fonts } from '@/theme/tokens';
 import type { IconName } from '@/components/kit';
 
@@ -17,13 +19,30 @@ export function RoleProfileScreen({ g, name, sub, pill, stats, chipsTitle, chips
   g: Grad; name?: string; sub: string; pill: string; stats: [string, string][]; chipsTitle: string; chips: { text: string; tint: readonly [string, string] }[];
   rows: [string, string][]; tiles: ProfileTile[]; settingsHref: string;
 }) {
-  const { user } = useAuth();
+  const { user, refresh, logout } = useAuth();
   const display = name ?? user?.name ?? 'Me';
   const initials = display.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <Screen bar={false}>
-      <HeroHeader g={g} initials={initials} name={display} sub={sub} pill={pill} stats={stats}
-        right={<IconButton name="settings-outline" label="Settings" size={44} tint="rgba(255,255,255,0.18)" color="#FFF" onPress={() => router.push(settingsHref as any)} />} />
+      <HeroHeader g={g} initials={initials} name={display} sub={sub} pill={pill} stats={stats} photo={user?.photo_url} onPhoto={() => changeMyPhoto(!!user?.photo_url, refresh)}
+        right={(
+          <Row gap={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Log out"
+              onPress={async () => { if (await confirmBox('Log out of Noon Learn?', { yes: 'Log out' })) { await logout(); router.replace('/login' as any); } }}
+              style={{ height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="log-out-outline" size={18} color="#FFF" /><Text style={{ color: '#FFF', fontFamily: fonts.semibold, fontSize: 13 }}>Log out</Text>
+            </Pressable>
+            <IconButton name="settings-outline" label="Settings" size={44} tint="rgba(255,255,255,0.18)" color="#FFF" onPress={() => router.push(settingsHref as any)} />
+          </Row>
+        )} />
+      {!user?.photo_url ? (
+        <Pressable accessibilityRole="button" onPress={() => changeMyPhoto(false, refresh)}
+          style={{ marginTop: 10, backgroundColor: '#FFF', borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name="camera-outline" size={20} color={colors.teal} />
+          <T style={{ flex: 1, fontFamily: fonts.semibold }}>Add your profile photo</T>
+          <T style={{ color: colors.teal, fontFamily: fonts.semibold }}>Add ›</T>
+        </Pressable>
+      ) : null}
       <OverlapCard style={{ gap: 10 }}>
         <T v="label">{chipsTitle.toUpperCase()}</T>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
@@ -63,9 +82,11 @@ export function RoleSettingsScreen({ roleLine, profileHref, groups, footer }: { 
       <T v="h1">Settings</T>
       <Pressable accessibilityRole="button" onPress={() => router.push(profileHref as any)}
         style={{ marginTop: 12, backgroundColor: '#FFF', borderRadius: 24, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.lav[0], alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</T>
-        </View>
+        {user?.photo_url ? <Image source={{ uri: user.photo_url }} style={{ width: 48, height: 48, borderRadius: 16 }} /> : (
+          <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.lav[0], alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ fontFamily: fonts.semibold, color: colors.lav[1] }}>{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</T>
+          </View>
+        )}
         <View style={{ flex: 1 }}><T v="h3">{name}</T><T v="small">{roleLine}</T></View>
         <T style={{ color: colors.teal, fontFamily: fonts.semibold }}>Edit ›</T>
       </Pressable>

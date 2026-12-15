@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Image, Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Slot, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -109,7 +109,7 @@ export function AppShell({ items }: { items: NavItem[] }) {
         <View style={{ flex: 1 }} />
         {wide && user ? (
           <View style={styles.userCard}>
-            <View style={styles.avatar}><Text style={{ fontFamily: fonts.semibold, color: colors.pink[1] }}>{user.name[0]}</Text></View>
+            {user.photo_url ? <Image source={{ uri: user.photo_url }} style={[styles.avatar, { overflow: 'hidden' }]} /> : <View style={styles.avatar}><Text style={{ fontFamily: fonts.semibold, color: colors.pink[1] }}>{user.name[0]}</Text></View>}
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: fonts.semibold, color: colors.ink }} numberOfLines={1}>{user.name}</Text>
               <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.muted }}>{user.role}</Text>

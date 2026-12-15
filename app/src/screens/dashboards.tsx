@@ -251,6 +251,12 @@ export function TeacherDashboard() {
   return (
     <DashPage>
       <DashHeader badge={initials(user?.name)} title={`Assalamu alaikum, ${user?.name?.split(' ')[0] ?? ''}`} sub={`${user?.tenant_name ?? ''} · ${today}`}
+        logo={(
+          <Pressable accessibilityRole="button" accessibilityLabel="My profile" onPress={go('/teacher/profile')}>
+            {user?.photo_url ? <Image source={{ uri: user.photo_url }} style={{ width: 46, height: 46, borderRadius: 15 }} />
+              : <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: '#0B8A7A', alignItems: 'center', justifyContent: 'center' }}><T style={{ color: '#FFF', fontFamily: fonts.semibold }}>{initials(user?.name)}</T></View>}
+          </Pressable>
+        )}
         right={<>
           <HeadPill icon="refresh" onPress={reloadApp} />
           <HeadPill icon="notifications-outline" dot={d.leave_pending > 0} onPress={go('/teacher/leave')} />

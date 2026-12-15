@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -376,7 +377,7 @@ class AuthController extends Controller
 
         return $me->family()->map(fn (User $u) => [
             'id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'institution' => $u->tenant?->name,
-            'photo_url' => $u->toApp()['photo_url'] ?? null, 'current' => $u->id === $me->id,
+            'photo_url' => $u->photoUrl(), 'current' => $u->id === $me->id,
         ])->values();
     }
 
@@ -402,6 +403,18 @@ class AuthController extends Controller
         self::dropToken($me);
 
         return $this->signIn(collect([$child->load('tenant')]), 'name', 'Could not add the child.', 'app');
+    }
+
+    /** POST /auth/photo — anyone sets (or removes, remove=1) their own profile picture. */
+    public function photo(Request $request)
+    {
+        $request->validate(['photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'], 'remove' => ['nullable', 'boolean']]);
+        abort_unless($request->hasFile('photo') || $request->boolean('remove'), 422, 'Choose a photo.');
+        $u = $request->user();
+        $u->photo_path && Storage::disk('public')->delete($u->photo_path);
+        $u->forceFill(['photo_path' => $request->hasFile('photo') ? $request->file('photo')->store('photos/'.($u->tenant_id ?? 'all'), 'public') : null])->save();
+
+        return $u->fresh()->load('tenant')->toApp();
     }
 
     public function me(Request $request)

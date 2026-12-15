@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Grid, IconButton, IconTile, Row, Screen, T } from '@/components/ui';
 import { confirmBox } from '@/lib/dialog';
+import { changeMyPhoto } from '@/lib/myPhoto';
 import { Tabs, demoNote } from '@/components/kit';
 import { WorkbookResults } from './workbooks';
 import { LiveBar, ResourceTiles, SubjectTiles, pale } from './subjects';
@@ -398,7 +399,7 @@ function BarCard({ g, icon, title, sub, onPress }: { g: readonly string[]; icon:
 /* ---------- Profile hub (tab) ---------- */
 export function ProfileHubScreen() {
   const base = useBase();
-  const { user, logout } = useAuth();
+  const { user, logout, refresh } = useAuth();
   const leave = useApi<LeaveSummary>('/leave-requests');
   const fullName = user?.name ?? 'Student';
   const attPct = useMyAttendancePercent();
@@ -408,7 +409,7 @@ export function ProfileHubScreen() {
   const go = (p: string) => () => router.push(`${base}${p}` as any);
   return (
     <Screen bar={false}>
-      <HeroHeader g={['#0B5166', '#5B43E0']} logo initials={fullName[0]} name={fullName} sub={profileLine(user)} pill={`★ ${PERFORMANCE.stats.stars} stars · Level 6`}
+      <HeroHeader g={['#0B5166', '#5B43E0']} logo initials={fullName[0]} photo={user?.photo_url} onPhoto={() => changeMyPhoto(!!user?.photo_url, refresh)} name={fullName} sub={profileLine(user)} pill={`★ ${PERFORMANCE.stats.stars} stars · Level 6`}
         right={(
           <Row gap={8}>
             {user?.role === 'parent' ? (

@@ -39,7 +39,7 @@ class ImpersonationController extends Controller
             ->orderByRaw("CASE role WHEN 'admin' THEN 1 WHEN 'teacher' THEN 2 WHEN 'parent' THEN 3 WHEN 'student' THEN 4 ELSE 5 END")->orderBy('name')
             ->limit(200)->get()
             ->map(fn (User $u) => [
-                'id' => $u->id, 'name' => $u->name, 'role' => $u->role,
+                'id' => $u->id, 'name' => $u->name, 'role' => $u->role, 'photo_url' => $u->photoUrl(),
                 'login' => $u->email ?? $u->admission_no ?? $u->phone,
                 'admission_no' => $u->admission_no,
                 'tenant_id' => $u->tenant_id, 'tenant_name' => $u->tenant?->name, 'tenant_code' => $u->tenant?->code,

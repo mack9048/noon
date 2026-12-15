@@ -151,7 +151,7 @@ export function AttendanceReportScreen() {
                   <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.line }}><View style={{ width: `${b.percent}%`, height: 8, borderRadius: 4, backgroundColor: b.percent >= 85 ? colors.green : '#D9A92A' }} /></View>
                   <T style={{ textAlign: 'right', fontSize: 13, fontFamily: fonts.semibold }}>{b.percent}%</T></View>} />
             )) : <Empty text="No batches yet." />) : (r.absent.length ? r.absent.map((a) => (
-              <ListRow key={a.id} left={<Avatar name={a.name} size={40} tint={pastel.pink} />} title={a.name}
+              <ListRow key={a.id} left={<Avatar name={a.name} size={40} tint={pastel.pink} photo={(a as any).photo_url} />} title={a.name}
                 sub={[a.cls ? `Class ${a.cls}` : null, p === 'today' ? 'Absent today' : `Absent ${a.days} day${a.days > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
                 right={<SmallButton title="Notify parent" onPress={() => openWhatsApp(a.parent_phone,
                   `Assalamu alaikum${a.parent ? ` ${a.parent}` : ''}. This is the institution office: ${a.name} was absent ${p === 'today' ? 'today' : `${a.days} day${a.days > 1 ? 's' : ''} ${p === 'week' ? 'this week' : 'this month'}`}. Please let us know if everything is all right. Jazakallah khair.`, a.name)} />} />
