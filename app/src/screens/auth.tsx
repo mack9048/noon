@@ -363,8 +363,6 @@ export function SignUpScreen() {
           <Button title="Open admission form" icon="arrow-forward" disabled={code.trim().length < 4} onPress={() => router.push(`/apply/${code.trim()}` as any)} />
         </View>
       ) : null}
-      <Option icon="business-outline" tint={colors.butter} title="Register your institution" text="Run your institution on Noon Learn. We set it up with you."
-        onPress={() => { if (Platform.OS === 'web') window.location.href = '/contact'; }} />
       <Divider text="Already have an account?" />
       <Button title="Log in" kind="ghost" icon="log-in-outline" onPress={() => router.replace('/login' as any)} />
     </AuthLayout>
