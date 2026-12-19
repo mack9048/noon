@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Noon Learn",
+    "slug": "noon-learn-ios",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
+    "ios": {
+      "bundleIdentifier": "com.noonlearn.app",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Noon Learn uses the camera so you can take a photo of your work or your profile picture.",
+        "NSPhotoLibraryUsageDescription": "Noon Learn uses your photos so you can upload your work or a profile picture.",
+        "NSMicrophoneUsageDescription": "Noon Learn uses the microphone so teachers can record voice feedback."
+      }
+    },
+    "plugins": [
+      "expo-splash-screen",
+      "expo-asset"
+    ]
+  }
+}
