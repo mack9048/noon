@@ -8,6 +8,9 @@ Built and uploaded with Expo's cloud service (EAS), so no Mac, Xcode or Transpor
 - The Expo access token is saved as a network secret for `api.expo.dev` on the "Noon Learn" cloud
   environment (Authorization: Bearer). Run the CLI with a dummy `EXPO_TOKEN`; the proxy puts in the real one.
 
+Decision: upload with Expo (EAS Submit). Transporter on the Mac is the backup.
+The person uses a Mac and Safari; reply in English and Malayalam.
+
 ## Next steps
 
 1. `npm ci`
